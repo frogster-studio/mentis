@@ -9,3 +9,7 @@ export const PAGER_LAST_LABEL = "Fin";
 export const PAGER_MY_PAGE_LABEL = "Ma page";
 export const LEADERBOARD_TITLE = "Classement";
 export const LEADERBOARD_BACK_LABEL = "Retour à la compétition";
+export const SEASON_END_LABEL = "Fin de la saison dans";
+export const SEASON_DAYS_LABEL = "j";
+export const SEASON_HOURS_LABEL = "h";
+export const SEASON_MINUTES_LABEL = "min";

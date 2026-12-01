@@ -6,6 +6,7 @@ import { MAIN_SUB_HEADER_VISIBLE_HEIGHT } from "@/components/main-sub-header";
 import { useTabScroll } from "@/components/tab-scroll";
 import { iconNameOrFallback } from "@/components/ui/icon-name";
 import { showToast } from "@/components/ui/toast";
+import { SeasonCountdown } from "@/components/world/season-countdown";
 import { useProfile } from "@/features/account/api";
 import { useAuthStore } from "@/features/account/auth-store";
 import { useSignInStore } from "@/features/account/sign-in-store";
@@ -67,20 +68,23 @@ export default function Page() {
         { paddingTop: headerHeight + SPACE.lg, paddingBottom: height / 3 },
       ]}
     >
-      <LeaderboardPreviewCard
-        entries={preview.entries}
-        myPseudo={myPseudo}
-        isFrozen={preview.isFrozen}
-        onPress={() => {
-          if (!preview.isFrozen) {
-            router.push("/leaderboard");
-            return;
-          }
-          preview.refetch();
-          // The preview fell back to page 1 without it, so a retry also re-asks the Player's page.
-          if (isStandingFrozen) void standing.refetch();
-        }}
-      />
+      <View style={styles.leaderboard}>
+        <SeasonCountdown />
+        <LeaderboardPreviewCard
+          entries={preview.entries}
+          myPseudo={myPseudo}
+          isFrozen={preview.isFrozen}
+          onPress={() => {
+            if (!preview.isFrozen) {
+              router.push("/leaderboard");
+              return;
+            }
+            preview.refetch();
+            // The preview fell back to page 1 without it, so a retry also re-asks the Player's page.
+            if (isStandingFrozen) void standing.refetch();
+          }}
+        />
+      </View>
       <View style={styles.cards}>
         <CompetitionCard
           title={best ? COMPETITION_DONE_TITLE : COMPETITION_DAILY_TITLE}
@@ -149,5 +153,6 @@ export default function Page() {
 
 const styles = StyleSheet.create({
   content: { flexGrow: 1, gap: SPACE.xl, paddingHorizontal: GUTTER },
+  leaderboard: { gap: SPACE.xs },
   cards: { gap: SPACE.xl },
 });
