@@ -12,6 +12,8 @@ const BUNDLE_IDENTIFIER = IS_PRODUCTION
   ? "com.frogsterstudio.mentis"
   : "com.frogsterstudio.mentis.dev";
 
+const EAS_PROJECT_ID = "f7cff9c2-f627-4c76-a439-6276413508db";
+
 const envFile = `${__dirname}/.env.${VARIANT}`;
 // EAS Build never receives the gitignored env files — there the values come off the build profile.
 const env = existsSync(envFile) ? parseEnv(readFileSync(envFile, "utf8")) : process.env;
@@ -72,6 +74,8 @@ const config: ExpoConfig = {
   icon: "./assets/images/icon.png",
   scheme: APP_SCHEME,
   userInterfaceStyle: "light",
+  runtimeVersion: { policy: "fingerprint" },
+  updates: { url: `https://u.expo.dev/${EAS_PROJECT_ID}` },
   ios: {
     icon: "./assets/expo.icon",
     bundleIdentifier: BUNDLE_IDENTIFIER,
@@ -140,7 +144,7 @@ const config: ExpoConfig = {
   },
   extra: {
     eas: {
-      projectId: "f7cff9c2-f627-4c76-a439-6276413508db",
+      projectId: EAS_PROJECT_ID,
     },
     apiUrl: read("EXPO_PUBLIC_API_URL"),
     supabaseUrl: read("EXPO_PUBLIC_SUPABASE_URL"),
