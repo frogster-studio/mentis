@@ -1,6 +1,8 @@
 export const WORLD_TAB_LABEL = "Compétition";
 export const WORLD_TITLE = "C’est sérieux là !";
 export const LEADERBOARD_EMPTY = "Personne n'est encore classé ce mois-ci.";
+export const LEADERBOARD_FREE_PLACE = "Place à prendre";
+export const LEADERBOARD_FREE_PLACE_POINTS = "–";
 export const LEADERBOARD_ERROR = "Impossible de charger le classement.";
 export const PAGER_FIRST_LABEL = "Début";
 export const PAGER_PREVIOUS_LABEL = "Page précédente";
