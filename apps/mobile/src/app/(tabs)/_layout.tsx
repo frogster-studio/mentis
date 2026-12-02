@@ -5,7 +5,6 @@ import { StyleSheet } from "react-native";
 import { TAB_ICON_SIZE } from "@/components/bottom-tab-bar";
 import { MainTabBar, WORLD_ROUTE } from "@/components/main-tab-bar";
 import { PlayerHeader, WORLD_PATH } from "@/components/player-header";
-import { TabScrollProvider } from "@/components/tab-scroll";
 import { useTabSlide } from "@/components/tab-slide";
 import { PaperBackground } from "@/components/ui/paper-background";
 import { HOME_TAB_LABEL } from "@/features/quiz/constants";
@@ -17,7 +16,7 @@ export default function Layout() {
   const isWorld = usePathname() === WORLD_PATH;
 
   return (
-    <TabScrollProvider>
+    <>
       {/* One paper for both tabs, under the transparent scenes, so it never rides the slide. */}
       <PaperBackground isDark={isWorld} />
 
@@ -50,7 +49,7 @@ export default function Layout() {
       </Tabs>
 
       <PlayerHeader isWorld={isWorld} />
-    </TabScrollProvider>
+    </>
   );
 }
 

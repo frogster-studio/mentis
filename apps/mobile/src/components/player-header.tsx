@@ -1,11 +1,9 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { StyleSheet, Text } from "react-native";
 import { ProfileChip } from "@/components/account/profile-chip";
 import { ProfileIdentity } from "@/components/account/profile-identity";
 import { ProfilePortraitSlot } from "@/components/account/profile-portrait-slot";
 import { MainHeader } from "@/components/main-header";
-import { MainSubHeader } from "@/components/main-sub-header";
 import { PlayerGreeting } from "@/components/player-greeting";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { profileInitial } from "@/components/profile-initial";
@@ -16,9 +14,8 @@ import { PseudoSheet } from "@/features/account/components/pseudo-sheet";
 import { PROFILE_TITLE, SIGN_IN_CHIP_LABEL } from "@/features/account/constants";
 import { useSignInStore } from "@/features/account/sign-in-store";
 import { avatarUrlOf } from "@/features/account/user-metadata";
-import { HOME_TAB_LABEL, HOME_TITLE } from "@/features/quiz/constants";
-import { WORLD_TAB_LABEL, WORLD_TITLE } from "@/features/world/constants";
-import { TEXT } from "@/theme/text";
+import { HOME_TAB_LABEL } from "@/features/quiz/constants";
+import { WORLD_TAB_LABEL } from "@/features/world/constants";
 import { COLORS } from "@/theme/tokens";
 
 export const WORLD_PATH = "/world";
@@ -41,13 +38,7 @@ export const PlayerHeader = ({ isWorld }: PlayerHeaderProps) => {
       <MainHeader
         isDark={isWorld}
         paperColor={isWorld ? COLORS.ink : COLORS.background}
-        subHeader={
-          <MainSubHeader>
-            <Text style={styles.title} numberOfLines={2}>
-              {isWorld ? WORLD_TITLE : HOME_TITLE}
-            </Text>
-          </MainSubHeader>
-        }
+        subHeader={null}
       >
         {isSignedOut ? (
           <>
@@ -89,7 +80,3 @@ export const PlayerHeader = ({ isWorld }: PlayerHeaderProps) => {
     </>
   );
 };
-
-const styles = StyleSheet.create({
-  title: { ...TEXT.mainSubHeaderTitle, color: COLORS.ink },
-});

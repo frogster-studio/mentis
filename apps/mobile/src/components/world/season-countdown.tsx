@@ -47,6 +47,6 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
     gap: SPACE.xs,
   },
-  label: { ...TEXT.caption, color: COLORS.face },
+  label: { ...TEXT.caption, color: COLORS.face, marginRight: SPACE.xs, marginBottom: SPACE.xxs },
   strong: TEXT.captionStrong,
 });
