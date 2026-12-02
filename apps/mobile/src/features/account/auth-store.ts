@@ -15,6 +15,10 @@ export const useAuthStore = create<AuthStore>(() => ({
   isLoading: true,
 }));
 
+// The restoring session is neither state yet, so a screen waits rather than flash the signed-out look.
+export const useIsSignedOut = () =>
+  useAuthStore((state) => !state.isLoading && state.session === null);
+
 // Supabase emits INITIAL_SESSION right after this registers — that first event clears isLoading.
 supabase.auth.onAuthStateChange((_event, session) => {
   useAuthStore.setState({ session, isLoading: false });

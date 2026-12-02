@@ -1,6 +1,11 @@
 import type { AppCompetitionLeaderboardPageResponse } from "@mentis/contracts/app";
 import { describe, expect, it } from "vitest";
-import { leaderboardPreview, previewNeighborPage, previewPage } from "./leaderboard-preview";
+import {
+  freePlaceRanks,
+  leaderboardPreview,
+  previewNeighborPage,
+  previewPage,
+} from "./leaderboard-preview";
 
 const entries = [1, 2, 3, 4, 5].map((rank) => ({
   rank,
@@ -27,6 +32,14 @@ describe("leaderboardPreview", () => {
     const tied = entries.slice(0, 2).map((entry) => ({ ...entry, rank: 1 }));
     expect(leaderboardPreview(tied, "Player2")).toEqual(tied);
     expect(leaderboardPreview([], null)).toEqual([]);
+  });
+});
+
+describe("freePlaceRanks", () => {
+  it("fills the preview up to three rows after the ranked Accounts", () => {
+    expect(freePlaceRanks(0)).toEqual([1, 2, 3]);
+    expect(freePlaceRanks(2)).toEqual([3]);
+    expect(freePlaceRanks(3)).toEqual([]);
   });
 });
 

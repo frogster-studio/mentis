@@ -3,8 +3,6 @@ import { resetAnecdoteDaySet } from "@/features/anecdote/api";
 import { TEXT } from "@/theme/text";
 import { COLORS, PRESSED, SPACE } from "@/theme/tokens";
 
-const RESET_LABEL = "reset anecdotes";
-
 export const DevResetAnecdotes = () => {
   if (!__DEV__) {
     return null;
@@ -16,7 +14,7 @@ export const DevResetAnecdotes = () => {
       hitSlop={SPACE.sm}
       style={({ pressed }) => [styles.root, pressed && PRESSED]}
     >
-      <Text style={styles.label}>{RESET_LABEL}</Text>
+      <Text style={styles.label}>reset anecdotes</Text>
     </Pressable>
   );
 };

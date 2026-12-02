@@ -1,11 +1,10 @@
 import { useRouter } from "expo-router";
-import { StyleSheet, useWindowDimensions, View } from "react-native";
+import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { ScrollView } from "react-native-gesture-handler";
 import { useMainHeaderHeight } from "@/components/main-header";
-import { MAIN_SUB_HEADER_VISIBLE_HEIGHT } from "@/components/main-sub-header";
-import { useTabScroll } from "@/components/tab-scroll";
 import { iconNameOrFallback } from "@/components/ui/icon-name";
 import { showToast } from "@/components/ui/toast";
+import { SeasonCountdown } from "@/components/world/season-countdown";
 import { useProfile } from "@/features/account/api";
 import { useAuthStore } from "@/features/account/auth-store";
 import { useSignInStore } from "@/features/account/sign-in-store";
@@ -26,15 +25,17 @@ import {
 import { useCompetitionStreak } from "@/features/competition/use-competition-streak";
 import { usePremiumGate } from "@/features/premium/use-premium-gate";
 import { LeaderboardPreviewCard } from "@/features/world/components/leaderboard-preview-card";
+import { WORLD_TITLE } from "@/features/world/constants";
 import { previewPage } from "@/features/world/leaderboard-preview";
 import { useLeaderboardPreview } from "@/features/world/use-leaderboard-preview";
 import { useLoadFailureToast } from "@/features/world/use-load-failure-toast";
 import { useSeasonFreshness } from "@/features/world/use-season-freshness";
+import { TEXT } from "@/theme/text";
 import { COLORS, GUTTER, SPACE } from "@/theme/tokens";
 
 export default function Page() {
   const router = useRouter();
-  const headerHeight = useMainHeaderHeight() + MAIN_SUB_HEADER_VISIBLE_HEIGHT;
+  const headerHeight = useMainHeaderHeight();
   const owner = useAuthStore((state) => state.session?.user.id);
   const isSignedIn = owner !== undefined;
   const openSignIn = useSignInStore((state) => state.open);
@@ -55,32 +56,33 @@ export default function Page() {
   useSeasonFreshness(owner);
   useLoadFailureToast([isDayFrozen, isTranscriptFrozen, isStandingFrozen, preview.isFrozen]);
   const { height } = useWindowDimensions();
-  const onScroll = useTabScroll();
 
   return (
     <ScrollView
       showsVerticalScrollIndicator={false}
-      onScroll={onScroll}
-      scrollEventThrottle={16}
       contentContainerStyle={[
         styles.content,
         { paddingTop: headerHeight + SPACE.lg, paddingBottom: height / 3 },
       ]}
     >
-      <LeaderboardPreviewCard
-        entries={preview.entries}
-        myPseudo={myPseudo}
-        isFrozen={preview.isFrozen}
-        onPress={() => {
-          if (!preview.isFrozen) {
-            router.push("/leaderboard");
-            return;
-          }
-          preview.refetch();
-          // The preview fell back to page 1 without it, so a retry also re-asks the Player's page.
-          if (isStandingFrozen) void standing.refetch();
-        }}
-      />
+      <Text style={styles.title}>{WORLD_TITLE}</Text>
+      <View style={styles.leaderboard}>
+        <SeasonCountdown />
+        <LeaderboardPreviewCard
+          entries={preview.entries}
+          myPseudo={myPseudo}
+          isFrozen={preview.isFrozen}
+          onPress={() => {
+            if (!preview.isFrozen) {
+              router.push("/leaderboard");
+              return;
+            }
+            preview.refetch();
+            // The preview fell back to page 1 without it, so a retry also re-asks the Player's page.
+            if (isStandingFrozen) void standing.refetch();
+          }}
+        />
+      </View>
       <View style={styles.cards}>
         <CompetitionCard
           title={best ? COMPETITION_DONE_TITLE : COMPETITION_DAILY_TITLE}
@@ -148,6 +150,14 @@ export default function Page() {
 }
 
 const styles = StyleSheet.create({
+  title: {
+    ...TEXT.mainSubHeaderTitle,
+    color: COLORS.card,
+    marginHorizontal: SPACE.sm,
+    marginVertical: SPACE.sm,
+    textAlign: "center",
+  },
   content: { flexGrow: 1, gap: SPACE.xl, paddingHorizontal: GUTTER },
+  leaderboard: { gap: SPACE.xs },
   cards: { gap: SPACE.xl },
 });

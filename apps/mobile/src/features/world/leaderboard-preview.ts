@@ -4,13 +4,23 @@ import type {
 } from "@mentis/contracts/app";
 import { clampPage, FIRST_PAGE } from "./pager";
 
+const PREVIEW_SIZE = 3;
+
 export function leaderboardPreview(
   entries: AppCompetitionLeaderboardPageResponse["entries"],
   myPseudo: string | null,
 ) {
   const position = entries.findIndex((entry) => entry.pseudo === myPseudo);
-  const start = Math.max(0, Math.min(position - 1, entries.length - 3));
-  return entries.slice(start, start + 3);
+  const start = Math.max(0, Math.min(position - 1, entries.length - PREVIEW_SIZE));
+  return entries.slice(start, start + PREVIEW_SIZE);
+}
+
+// A preview short of three rows means the whole Leaderboard is, so the next free rank follows its length.
+export function freePlaceRanks(rankedCount: number): number[] {
+  return Array.from(
+    { length: Math.max(0, PREVIEW_SIZE - rankedCount) },
+    (_, index) => rankedCount + index + 1,
+  );
 }
 
 // The preview opens on the Player's own page, so it waits for the Standing instead of guessing page 1.
