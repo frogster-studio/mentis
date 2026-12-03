@@ -28,3 +28,6 @@ apps/api/supabase/.temp/
 
 # Vercel CLI link state (local only)
 .vercel
+
+# social carousels rendered by the mentis-carousel skill
+.carousels/

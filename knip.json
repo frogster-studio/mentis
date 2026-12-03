@@ -2,7 +2,9 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "ignoreExportsUsedInFile": true,
   "workspaces": {
-    ".": {},
+    ".": {
+      "entry": [".claude/skills/*/*.ts"]
+    },
     "apps/admin": {},
     "apps/web": {},
     "apps/mobile": {
