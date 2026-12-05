@@ -135,7 +135,7 @@ Vocabulary: [apps/admin/CONTEXT.md](apps/admin/CONTEXT.md) (Theme Image, Wide Im
       "image-rule.test.ts covers both rules with webp-fixtures.ts",
       "bun run check is green"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "admin",

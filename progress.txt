@@ -30,3 +30,12 @@
 - e2e: stub Storage gains info (webp, 1 KiB) and a removable/failing remove with removedPaths; fake createTheme keeps authored.id (the authorized new-Theme folder id). New describe « the Wide Image » covers all 7 PRD cases incl. 2-token double failure, each token then cleans.
 - Files: packages/contracts/src/admin/theme{,.spec}.ts, apps/api/src/curation/{services/curation.service,services/theme-image.service,controllers/admin-themes.controller}.ts, apps/api/src/curation/_tests/{admin-curation.e2e-spec,theme-image.service.spec}.ts, apps/admin theme-form{,.test}.ts, theme-image-upload{,.test}.ts, components/theme-form.tsx, components/theme-image.test.tsx.
 - Next: item 5 (image rule per slot, admin) — pure function, unblocks 6 and 8.
+
+## Item 5 — image rule per slot (done)
+- image-rule.ts exports ImageRule { width, height, maxKilobytes } + THEME_IMAGE_RULE (750×1024/200) and WIDE_IMAGE_RULE (1600×900/400). Bytes = maxKilobytes × 1024 (204 800 / 409 600), so the Ko in messages and help line come from one number.
+- imageRuleError(candidate, rule) and selectedImageError(files, rule) take the rule as a required arg; dimension/size messages built from it. Format/animated/unreadable/several messages unchanged, shared by both.
+- No slot→rule map yet: the form picks the constant per zone in item 8; Anecdote passes THEME_IMAGE_RULE.
+- ImageDropZone passes THEME_IMAGE_RULE for now (hardcoded); item 6 turns it into a `rule` prop and derives preview ratio, patron, help line from it (help line can read rule.width/height/maxKilobytes).
+- Tests: describe.each over both rules for the shared refusals; per-rule dimension + size thresholds with literal messages; selection tests cover both rules.
+- Files: apps/admin/src/features/curation/{image-rule,image-rule.test}.ts, components/image-drop-zone.tsx.
+- Next: item 6 (ImageDropZone rule prop + patron).

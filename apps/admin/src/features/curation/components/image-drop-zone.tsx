@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
-import { selectedImageError } from "../image-rule";
+import { selectedImageError, THEME_IMAGE_RULE } from "../image-rule";
 
 interface ImageDropZoneProps {
   imageUrl: string | null;
@@ -53,7 +53,7 @@ export const ImageDropZone = ({
   const pick = async (files: File[]) => {
     if (isBusy || files.length === 0) return;
     const current = ++generation.current;
-    const ruleError = await selectedImageError(files);
+    const ruleError = await selectedImageError(files, THEME_IMAGE_RULE);
     if (current !== generation.current) return;
     setError(ruleError);
     if (ruleError === null) onFileChange(files[0]);
