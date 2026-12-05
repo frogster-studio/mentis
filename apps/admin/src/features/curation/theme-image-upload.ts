@@ -1,5 +1,6 @@
 import {
   type AdminThemeImageUpload,
+  type AdminThemeImageUploadResponse,
   type AdminThemeResponse,
   type AdminThemeWrite,
   adminThemeImageCleanupResponseSchema,
@@ -10,6 +11,28 @@ import {
 } from "@mentis/contracts/admin";
 import { ThemeImageSlotEnum } from "@mentis/contracts/enums";
 import { getFromApi, sendToApi } from "@/lib/api/client";
+
+export type ThemeImageFiles = Partial<Record<ThemeImageSlotEnum, File>>;
+
+type SlotUpload = AdminThemeImageUploadResponse & {
+  slot: ThemeImageSlotEnum;
+  previousImage: string | null;
+};
+
+const EXPECTED_IMAGE_FIELD = {
+  [ThemeImageSlotEnum.IMAGE]: "expectedImage",
+  [ThemeImageSlotEnum.WIDE_IMAGE]: "expectedWideImage",
+} as const satisfies Record<ThemeImageSlotEnum, keyof AdminThemeWrite>;
+
+const UPLOAD_TOKEN_FIELD = {
+  [ThemeImageSlotEnum.IMAGE]: "imageUploadToken",
+  [ThemeImageSlotEnum.WIDE_IMAGE]: "wideImageUploadToken",
+} as const satisfies Record<ThemeImageSlotEnum, keyof AdminThemeWrite>;
+
+const expectedImageOf = (theme: AdminThemeWrite, slot: ThemeImageSlotEnum): string | null => {
+  const expected = theme[EXPECTED_IMAGE_FIELD[slot]];
+  return expected === undefined ? theme[slot] : expected;
+};
 
 export async function uploadThemeImage(file: File, input: AdminThemeImageUpload) {
   const upload = await sendToApi(
@@ -39,21 +62,29 @@ export async function cleanupThemeImage(token: string): Promise<void> {
   await sendToApi("POST", "/themes/image-cleanup", { token }, adminThemeImageCleanupResponseSchema);
 }
 
-export async function saveThemeWithImage(input: {
+export async function saveThemeWithImages(input: {
   id?: string;
   theme: AdminThemeWrite;
-  file?: File;
+  files: ThemeImageFiles;
 }): Promise<AdminThemeResponse> {
-  const { id, theme, file } = input;
-  const upload = file
-    ? await uploadThemeImage(file, {
-        slot: ThemeImageSlotEnum.IMAGE,
-        themeId: id,
-        name: theme.name,
-        expectedImage: theme.expectedImage ?? theme.image,
-      })
-    : undefined;
-  const payload = upload ? { ...theme, image: upload.path, imageUploadToken: upload.token } : theme;
+  const { id, theme, files } = input;
+  const uploads: SlotUpload[] = [];
+  const payload: AdminThemeWrite = { ...theme };
+  for (const slot of Object.values(ThemeImageSlotEnum)) {
+    const file = files[slot];
+    if (!file) continue;
+    const previousImage = expectedImageOf(theme, slot);
+    const upload = await uploadThemeImage(file, {
+      slot,
+      themeId: id,
+      newThemeId: id === undefined ? uploads[0]?.path.split("/")[0] : undefined,
+      name: theme.name,
+      expectedImage: previousImage,
+    });
+    uploads.push({ ...upload, slot, previousImage });
+    payload[slot] = upload.path;
+    payload[UPLOAD_TOKEN_FIELD[slot]] = upload.token;
+  }
   try {
     return await sendToApi(
       id ? "PATCH" : "POST",
@@ -62,21 +93,27 @@ export async function saveThemeWithImage(input: {
       adminThemeResponseSchema,
     );
   } catch (failure) {
-    if (upload) {
-      const themes = await getFromApi("/themes", adminThemeListResponseSchema).catch(() => []);
-      const stored = themes.find((row) => row.image === upload.path);
-      if (stored) {
-        if ((theme.expectedImage ?? theme.image) === DEFAULT_THEME_IMAGE) return stored;
-        try {
-          await cleanupThemeImage(upload.token);
-          return stored;
-        } catch {
-          return { ...stored, cleanupTokens: [upload.token] };
-        }
-      }
-    }
+    const recovered = uploads.length ? await recoverLostWrite(uploads) : undefined;
+    if (recovered) return recovered;
     throw new Error(
       failure instanceof Error ? failure.message : "Enregistrement impossible. Réessayez.",
     );
   }
+}
+
+// A write whose response was lost may still have committed: the stored Theme tells, then cleans up.
+async function recoverLostWrite(uploads: SlotUpload[]): Promise<AdminThemeResponse | undefined> {
+  const themes = await getFromApi("/themes", adminThemeListResponseSchema).catch(() => []);
+  const stored = themes.find((row) => uploads.some((upload) => row[upload.slot] === upload.path));
+  if (!stored) return undefined;
+  const cleanupTokens: string[] = [];
+  for (const upload of uploads) {
+    if (upload.previousImage === null || upload.previousImage === DEFAULT_THEME_IMAGE) continue;
+    try {
+      await cleanupThemeImage(upload.token);
+    } catch {
+      cleanupTokens.push(upload.token);
+    }
+  }
+  return cleanupTokens.length ? { ...stored, cleanupTokens } : stored;
 }

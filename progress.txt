@@ -48,3 +48,13 @@
 - Tests: theme-image.test.tsx gains a Wide-rule ImageDropZone describe (accepts 1600×900 + 1600 / 900 preview, refuses 750×1024 with the 1600 message, help line, patron with/without image) + Theme Image patron; aspect assertions now on style.aspectRatio; anecdotes test checks 750/1024 patron.
 - Files: apps/admin/src/features/curation/components/{image-drop-zone,image-field,anecdote-form}.tsx, components/{theme-image,anecdotes-workspace}.test.tsx.
 - Next: item 7 (theme-image-upload double upload + one write) before item 8 (form).
+
+## Item 7 — one SAVE uploads 0, 1 or 2 images, then one write (done)
+- saveThemeWithImage → saveThemeWithImages({ id, theme, files: ThemeImageFiles }), ThemeImageFiles = Partial<Record<ThemeImageSlotEnum, File>> (exported for item 8's form state). Loops slots in enum order, uploads sequentially (a new Theme's 2nd upload needs newThemeId = 1st path's first segment), writes path + token per slot into one payload, one PATCH/POST.
+- Expected image per slot: theme.expectedImage / expectedWideImage, falling back to theme[slot] only when undefined (null expectedWideImage is meaningful: no Wide Image yet).
+- Lost response: recoverLostWrite finds the Theme holding any uploaded path, cleans each upload whose previous image is neither null nor default.webp, one cleanupToken per failed deletion (same shape as the API's cleanupTokens).
+- Payload built by typed index assignment in the loop, not reduce+spread (biome noAccumulatingSpread).
+- Form still holds one `file` (image slot): passes files: { image: file } — item 8 adds the wide zone + files state.
+- Tests: new describe « one write for both images » (2 files, wide only, none, new Theme newThemeId); interrupted: recovery by Wide path with null previous, both replaced + one cleanup failure → one token.
+- Files: apps/admin/src/features/curation/{theme-image-upload,theme-image-upload.test,api}.ts, components/theme-form.tsx.
+- Next: item 8 (two-zone form). Note the wide reset dialog + reset mutation slot param are still to wire.

@@ -18,7 +18,7 @@ import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tansta
 
 import { deleteFromApi, getFromApi, putFileToApi, sendToApi } from "@/lib/api/client";
 
-import { saveThemeWithImage } from "./theme-image-upload";
+import { saveThemeWithImages } from "./theme-image-upload";
 
 const curationKeys = {
   categories: ["curation", "categories"] as const,
@@ -121,7 +121,7 @@ export function useDeleteCategory() {
 export function useSaveTheme() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: saveThemeWithImage,
+    mutationFn: saveThemeWithImages,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: curationKeys.themes }),
   });
 }

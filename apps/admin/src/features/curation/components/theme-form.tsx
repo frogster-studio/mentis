@@ -1,6 +1,7 @@
 "use client";
 
 import { type AdminThemeResponse, DEFAULT_THEME_IMAGE } from "@mentis/contracts/admin";
+import { ThemeImageSlotEnum } from "@mentis/contracts/enums";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
 import {
@@ -108,7 +109,7 @@ export const ThemeForm = ({
       const stored = await save.mutateAsync({
         id: theme?.id,
         theme: { ...payload, expectedImage: saved.image, expectedWideImage: saved.wideImage },
-        file: file ?? undefined,
+        files: file ? { [ThemeImageSlotEnum.IMAGE]: file } : {},
       });
       setForm(toThemeForm(stored));
       setSaved(toThemeForm(stored));
