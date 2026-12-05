@@ -107,7 +107,7 @@ Vocabulary: [apps/admin/CONTEXT.md](apps/admin/CONTEXT.md) (Theme Image, Wide Im
       "theme-image.service.spec.ts covers every case above; admin test fixtures gain wideImage: null",
       "bun run check is green"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "api",

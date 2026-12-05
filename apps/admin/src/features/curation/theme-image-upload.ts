@@ -8,6 +8,7 @@ import {
   adminThemeResponseSchema,
   DEFAULT_THEME_IMAGE,
 } from "@mentis/contracts/admin";
+import { ThemeImageSlotEnum } from "@mentis/contracts/enums";
 import { getFromApi, sendToApi } from "@/lib/api/client";
 
 export async function uploadThemeImage(file: File, input: AdminThemeImageUpload) {
@@ -46,6 +47,7 @@ export async function saveThemeWithImage(input: {
   const { id, theme, file } = input;
   const upload = file
     ? await uploadThemeImage(file, {
+        slot: ThemeImageSlotEnum.IMAGE,
         themeId: id,
         name: theme.name,
         expectedImage: theme.expectedImage ?? theme.image,

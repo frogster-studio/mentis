@@ -84,6 +84,7 @@ const theme = (
     name,
     categoryId,
     image: `${id}.webp`,
+    wideImage: null,
     published,
     createdAt: new Date(createdAt),
   });
@@ -174,8 +175,8 @@ const fakeCurationRepository = {
   async findTheme(id) {
     return liveThemes.find((row) => row.id === id) ?? null;
   },
-  async isImageReferenced({ image }) {
-    return liveThemes.some((row) => row.image === image);
+  async isImageReferenced(path) {
+    return liveThemes.some((row) => row.image === path || row.wideImage === path);
   },
   async createTheme(authored) {
     if (liveThemes.some((row) => row.slug === authored.slug)) {
@@ -531,6 +532,7 @@ describe("admin curation routes e2e", () => {
         name: "Brouillon",
         categoryId: HISTOIRE,
         image: `${BROUILLON}.webp`,
+        wideImage: null,
         published: false,
         questionCount: 1,
         readyQuestionCount: 0,
@@ -540,6 +542,7 @@ describe("admin curation routes e2e", () => {
         name: "Les Simpson",
         categoryId: TELEVISION,
         image: `${SIMPSON}.webp`,
+        wideImage: null,
         published: true,
         questionCount: 3,
         readyQuestionCount: 2,
@@ -874,6 +877,7 @@ describe("admin curation routes e2e", () => {
       name: "Kaamelott",
       categoryId: TELEVISION,
       image: "default.webp",
+      wideImage: null,
       published: false,
     });
     const listed = await (await asEditor("/admin/themes")).json();
@@ -882,6 +886,7 @@ describe("admin curation routes e2e", () => {
       name: "Kaamelott",
       categoryId: TELEVISION,
       image: "default.webp",
+      wideImage: null,
       published: false,
       questionCount: 0,
       readyQuestionCount: 0,
@@ -933,6 +938,7 @@ describe("admin curation routes e2e", () => {
       name: "Kaamelott",
       categoryId: MUSIQUE,
       image: "default.webp",
+      wideImage: null,
       published: true,
     });
   });
@@ -1017,6 +1023,7 @@ describe("admin curation routes e2e", () => {
       name: "Brouillon",
       categoryId: HISTOIRE,
       image: `${BROUILLON}.webp`,
+      wideImage: null,
       published: true,
     });
   });

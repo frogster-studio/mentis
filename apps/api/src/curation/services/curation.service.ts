@@ -24,6 +24,7 @@ import {
   adminThemeResponseSchema,
   DEFAULT_THEME_IMAGE,
 } from "@mentis/contracts/admin";
+import { ThemeImageSlotEnum } from "@mentis/contracts/enums";
 import {
   BadRequestException,
   ConflictException,
@@ -92,6 +93,7 @@ export class CurationService {
         name: theme.name,
         categoryId: theme.categoryId,
         image: theme.image,
+        wideImage: theme.wideImage,
         slug,
         published: false,
       }),
@@ -110,7 +112,11 @@ export class CurationService {
       stored,
     );
     if (updated === null) throw new NotFoundException({ message: `Unknown theme: ${id}` });
-    const cleanupToken = await this.themeImages.cleanupAfterSave(updated, stored.image);
+    const cleanupToken = await this.themeImages.cleanupAfterSave(
+      ThemeImageSlotEnum.IMAGE,
+      updated,
+      stored.image,
+    );
     return adminThemeResponseSchema.parse({ ...updated, cleanupToken });
   }
 
@@ -126,7 +132,11 @@ export class CurationService {
       stored,
     );
     if (updated === null) throw new NotFoundException("Thème introuvable.");
-    const cleanupToken = await this.themeImages.cleanupAfterSave(updated, stored.image);
+    const cleanupToken = await this.themeImages.cleanupAfterSave(
+      ThemeImageSlotEnum.IMAGE,
+      updated,
+      stored.image,
+    );
     return adminThemeResponseSchema.parse({ ...updated, cleanupToken });
   }
 

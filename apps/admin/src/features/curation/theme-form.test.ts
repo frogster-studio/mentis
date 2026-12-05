@@ -16,6 +16,7 @@ const theme = {
   name: "Les Simpson",
   categoryId: CATEGORY_ID,
   image: "les-simpson.webp",
+  wideImage: null,
   published: false,
   questionCount: 24,
   readyQuestionCount: 20,
@@ -49,7 +50,7 @@ describe("themePayloadOf", () => {
   it("sends the trimmed Theme once name, Category and image are there", () => {
     expect(
       themePayloadOf({ name: "  Les Simpson  ", categoryId: CATEGORY_ID, image: "a.webp" }),
-    ).toEqual({ name: "Les Simpson", categoryId: CATEGORY_ID, image: "a.webp" });
+    ).toEqual({ name: "Les Simpson", categoryId: CATEGORY_ID, image: "a.webp", wideImage: null });
   });
 
   it("refuses a blank form", () => {

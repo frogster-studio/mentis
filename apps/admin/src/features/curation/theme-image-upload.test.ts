@@ -8,6 +8,7 @@ const theme = {
   name: "Les Simpson",
   categoryId: "category",
   image: "old.webp",
+  wideImage: null,
   expectedImage: "old.webp",
 };
 const upload = {

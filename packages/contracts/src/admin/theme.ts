@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ThemeImageSlotEnum } from "../enums";
 
 export const DEFAULT_THEME_IMAGE = "default.webp";
 
@@ -10,6 +11,7 @@ export const adminThemeResponseSchema = z.object({
   categoryId: z.guid(),
   // The stored bucket path, not the composed URL: curation edits the path the app reads through.
   image: z.string(),
+  wideImage: z.string().nullable(),
   published: z.boolean(),
   cleanupToken: z.string().optional(),
 });
@@ -30,6 +32,9 @@ export const adminThemeWriteSchema = z.object({
   image: z.string().trim().min(1).max(255).default(DEFAULT_THEME_IMAGE),
   expectedImage: z.string().min(1).max(255).optional(),
   imageUploadToken: z.string().max(4096).optional(),
+  wideImage: z.string().trim().min(1).max(255).nullable().default(null),
+  expectedWideImage: z.string().min(1).max(255).nullable().optional(),
+  wideImageUploadToken: z.string().max(4096).optional(),
 });
 export type AdminThemeWrite = z.infer<typeof adminThemeWriteSchema>;
 
@@ -45,14 +50,23 @@ export const adminThemeImageUploadResponseSchema = z.object({
 });
 export type AdminThemeImageUploadResponse = z.infer<typeof adminThemeImageUploadResponseSchema>;
 
+const themeImageSlotSchema = z.enum(ThemeImageSlotEnum).default(ThemeImageSlotEnum.IMAGE);
+
 export const adminThemeImageUploadSchema = z.object({
+  slot: themeImageSlotSchema,
   themeId: z.guid().optional(),
+  // A new Theme's second upload reuses the id its first one minted, so both share its folder.
+  newThemeId: z.guid().optional(),
   name: z.string().trim().min(1).max(255),
-  expectedImage: z.string().min(1).max(255),
+  // The slot's current path; null when the Theme has no Wide Image yet.
+  expectedImage: z.string().min(1).max(255).nullable(),
 });
 export type AdminThemeImageUpload = z.infer<typeof adminThemeImageUploadSchema>;
 
-export const adminThemeImageResetSchema = z.object({ expectedImage: z.string().min(1).max(255) });
+export const adminThemeImageResetSchema = z.object({
+  slot: themeImageSlotSchema,
+  expectedImage: z.string().min(1).max(255),
+});
 export type AdminThemeImageReset = z.infer<typeof adminThemeImageResetSchema>;
 
 export const adminThemeImageCleanupSchema = z.object({ token: z.string().min(1).max(4096) });
