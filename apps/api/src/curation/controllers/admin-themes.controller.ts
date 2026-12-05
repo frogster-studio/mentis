@@ -83,7 +83,7 @@ export class AdminThemesController {
     @Param("id", new ZodValidationPipe(adminThemeIdSchema)) id: string,
     @Body(new ZodValidationPipe(adminThemeImageResetSchema)) input: AdminThemeImageReset,
   ): Promise<AdminThemeResponse> {
-    return this.curationService.resetThemeImage(id, input.expectedImage);
+    return this.curationService.resetThemeImage(id, input);
   }
 
   @Patch(":id")

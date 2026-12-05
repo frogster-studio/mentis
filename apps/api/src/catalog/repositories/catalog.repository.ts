@@ -9,8 +9,12 @@ import type { ThemeWithQuestionCount } from "../types/theme-with-question-count"
 // The row holds a bucket path where the served shape holds the URL the API composes from it.
 export type StoredThemeVisuals = Omit<ThemeVisuals, "imageUrl"> & { image: string };
 
-export type StoredThemeWithQuestionCount = Omit<ThemeWithQuestionCount, "imageUrl"> & {
+export type StoredThemeWithQuestionCount = Omit<
+  ThemeWithQuestionCount,
+  "imageUrl" | "wideImageUrl"
+> & {
   image: string;
+  wideImage: string | null;
 };
 
 export type DrawnQuestion = {
@@ -44,6 +48,7 @@ export class CatalogRepository {
       .select("theme.id", "id")
       .addSelect("theme.name", "name")
       .addSelect("theme.image", "image")
+      .addSelect("theme.wideImage", "wideImage")
       .addSelect("category.id", "categoryId")
       .addSelect("category.name", "categoryName")
       .addSelect("category.color", "categoryColor")
@@ -54,6 +59,7 @@ export class CatalogRepository {
       .groupBy("theme.id")
       .addGroupBy("theme.name")
       .addGroupBy("theme.image")
+      .addGroupBy("theme.wideImage")
       .addGroupBy("category.id")
       .addGroupBy("category.name")
       .addGroupBy("category.color")
@@ -64,6 +70,7 @@ export class CatalogRepository {
         id: string;
         name: string;
         image: string;
+        wideImage: string | null;
         categoryId: string;
         categoryName: string;
         categoryColor: string;
@@ -75,6 +82,7 @@ export class CatalogRepository {
       id: row.id,
       name: row.name,
       image: row.image,
+      wideImage: row.wideImage,
       questionCount: Number(row.questionCount),
       category: {
         id: row.categoryId,

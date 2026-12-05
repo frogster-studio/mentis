@@ -8,6 +8,7 @@ import {
 import { type FormEvent, useEffect, useState } from "react";
 
 import { useDeleteAnecdote, useSaveAnecdote, useSaveAnecdoteImage } from "../api";
+import { THEME_IMAGE_RULE } from "../image-rule";
 import type { Anecdote } from "../types";
 import { AnecdoteText } from "./anecdote-text";
 import { CONTROL } from "./control";
@@ -118,6 +119,7 @@ export const AnecdoteForm = ({
 
       <Field label="Image">
         <ImageDropZone
+          rule={THEME_IMAGE_RULE}
           imageUrl={anecdote?.imageUrl ?? null}
           imageAlt="Anecdote Image"
           file={file}

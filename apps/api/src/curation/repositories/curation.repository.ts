@@ -94,8 +94,8 @@ export class CurationRepository {
     return this.themes.findOneBy({ id });
   }
 
-  isImageReferenced(theme: DeepPartial<ThemeEntity>): Promise<boolean> {
-    return this.themes.existsBy({ image: theme.image });
+  isImageReferenced(path: string): Promise<boolean> {
+    return this.themes.existsBy([{ image: path }, { wideImage: path }]);
   }
 
   async updateTheme(

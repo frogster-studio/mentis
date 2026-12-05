@@ -1,0 +1,90 @@
+## Item 1 — ThemeEntity.wideImage (done)
+- theme.entity.ts: wideImage: string | null, column wide_image varchar 255 nullable, placed right after image.
+- No migration written (Hugo runs migration:generate). No fixture broke: repo/fake fixtures don't construct full ThemeEntity literals, so check stayed green without touching tests.
+- Files: apps/api/src/_database/entities/theme.entity.ts
+- Next: item 2 (/app/themes wideImageUrl) completes the first end-to-end slice (DB column -> contract -> wire). Catalog mapper composes imageUrl today; reuse its URL composer for wideImageUrl, null passthrough.
+
+## Item 2 — GET /app/themes serves wideImageUrl (done)
+- Contract appThemeSchema: wideImageUrl z.url().nullable(), required key (null, never absent).
+- wideImageUrl lives on ThemeWithQuestionCount, NOT ThemeVisuals: ThemeVisuals also feeds competition Attempts (themeVisualsById), which don't need it. competition eligibleThemes already picks fields explicitly, so nothing leaks.
+- Repo themesWithQuestionCounts selects + groups theme.wideImage; StoredThemeWithQuestionCount omits imageUrl|wideImageUrl, adds wideImage: string | null. Service composes via the existing themeImageUrl, null passthrough.
+- Tests: contract spec (null accepted, missing key / bare path rejected); app-content e2e one Theme with wide path, one null; competition fake themeRow gains wideImage: null; mobile fixtures (draw, stats, client) gain wideImageUrl: null.
+- Files: packages/contracts/src/app/theme{,.spec}.ts, apps/api/src/catalog/{types/theme-with-question-count,repositories/catalog.repository,services/catalog.service}.ts, apps/api/src/catalog/_tests/app-content.e2e-spec.ts, apps/api/src/competition/_tests/app-competition.e2e-spec.ts, 3 mobile tests.
+- Next: item 3 (ThemeImageService per slot + admin contracts) is the core abstraction for items 4, 7, 8.
+
+## Item 3 — ThemeImageService per slot + admin contracts (done)
+- ThemeImageSlotEnum (contracts/enums) values "image"/"wideImage": lowercase breaks the UPPERCASE enum rule on purpose — PRD fixes the wire, and values = Theme field names so stored[slot] / theme[slot] index directly.
+- Contracts: response wideImage string|null (required); write wideImage nullable default null, expectedWideImage nullable optional, wideImageUploadToken; upload + reset inputs slot default image; upload expectedImage nullable (no Wide Image yet).
+- New Theme with 2 files: upload input gains newThemeId so the 2nd sign reuses the folder id the 1st minted (path split("/")[0]); createUploadUrl 409s if newThemeId is an existing Theme (create with an existing id would make save() overwrite it). authorize() checks both slots and 409s when their ids differ, returns the one id.
+- Token payload gains slot; previousImage/path nullable. No legacy fallback: pre-deploy upload tokens lack slot → "plus valide" (2h window); old cleanup tokens in localStorage still work (cleanup ignores slot).
+- cleanupAfterSave(slot, stored, previous|null); cleanup refuses null previous and default.webp; repository isImageReferenced(path) checks image OR wide_image.
+- CurationService: createTheme already stores wideImage (authorize covers it); update/reset still image-only, both pass ThemeImageSlotEnum.IMAGE to cleanupAfterSave. Admin upload passes slot IMAGE; admin themePayloadOf now yields wideImage: null.
+- Files: packages/contracts/src/enums/{theme-image-slot.enum,index}.ts, packages/contracts/src/admin/theme{,.spec}.ts, apps/api/src/curation/{services/theme-image.service,services/curation.service,repositories/curation.repository}.ts, apps/api/src/curation/_tests/{theme-image.service.spec,admin-curation.e2e-spec}.ts, apps/admin theme-image-upload.ts + 7 test fixtures.
+- Next (item 4): updateTheme must check expectedWideImage (409), persist wideImage, cleanupAfterSave WIDE_IMAGE; reset honours input.slot (wide: null, 400 when none). Open: response has ONE cleanupToken — a PATCH whose two deletions both fail needs a choice (cleanupTokens array, or return just one). Careful: until item 8, the admin form PATCH sends wideImage: null, which item 4 would treat as clearing.
+
+## Item 4 — admin Theme routes create, update, reset the Wide Image (done)
+- updateTheme: 409 on stale expectedWideImage (own message « L’image secondaire a changé »), persists wideImage; reset takes AdminThemeImageReset, resets stored[slot] to initialImageOf(slot) (default.webp / null), 400 per slot via NOTHING_TO_RESET map. initialImageOf now exported from theme-image.service.
+- Open question from item 3 settled: response cleanupToken → cleanupTokens: string[] (min 1, absent when none). One token per failed deletion, so replacing both images while Storage is down orphans nothing. ThemeImageService.cleanupReplacedImages(updated, stored) loops both slots; update and reset both call it (unchanged slot → no token).
+- Admin kept safe before item 8: ThemeFormState gains wideImage (toThemeForm/blankThemeForm), so its PATCH carries the stored Wide Image instead of the contract default null (which would clear it); form also sends expectedWideImage. rememberCleanup + lost-response reconciliation use cleanupTokens. Reset mutation still sends no slot (defaults image) — item 8 adds it.
+- PATCH with wideImage null on a Theme holding one clears it + cleans the file (symmetric with image → default.webp via PATCH).
+- e2e: stub Storage gains info (webp, 1 KiB) and a removable/failing remove with removedPaths; fake createTheme keeps authored.id (the authorized new-Theme folder id). New describe « the Wide Image » covers all 7 PRD cases incl. 2-token double failure, each token then cleans.
+- Files: packages/contracts/src/admin/theme{,.spec}.ts, apps/api/src/curation/{services/curation.service,services/theme-image.service,controllers/admin-themes.controller}.ts, apps/api/src/curation/_tests/{admin-curation.e2e-spec,theme-image.service.spec}.ts, apps/admin theme-form{,.test}.ts, theme-image-upload{,.test}.ts, components/theme-form.tsx, components/theme-image.test.tsx.
+- Next: item 5 (image rule per slot, admin) — pure function, unblocks 6 and 8.
+
+## Item 5 — image rule per slot (done)
+- image-rule.ts exports ImageRule { width, height, maxKilobytes } + THEME_IMAGE_RULE (750×1024/200) and WIDE_IMAGE_RULE (1600×900/400). Bytes = maxKilobytes × 1024 (204 800 / 409 600), so the Ko in messages and help line come from one number.
+- imageRuleError(candidate, rule) and selectedImageError(files, rule) take the rule as a required arg; dimension/size messages built from it. Format/animated/unreadable/several messages unchanged, shared by both.
+- No slot→rule map yet: the form picks the constant per zone in item 8; Anecdote passes THEME_IMAGE_RULE.
+- ImageDropZone passes THEME_IMAGE_RULE for now (hardcoded); item 6 turns it into a `rule` prop and derives preview ratio, patron, help line from it (help line can read rule.width/height/maxKilobytes).
+- Tests: describe.each over both rules for the shared refusals; per-rule dimension + size thresholds with literal messages; selection tests cover both rules.
+- Files: apps/admin/src/features/curation/{image-rule,image-rule.test}.ts, components/image-drop-zone.tsx.
+- Next: item 6 (ImageDropZone rule prop + patron).
+
+## Item 6 — ImageDropZone rule prop + patron (done)
+- ImageDropZone takes rule: ImageRule (required); validates with it, help line reads rule.width/height/maxKilobytes.
+- Ratio via inline style, not Tailwind: aspect-[${w}/${h}] would never be generated by JIT. frameOf(rule, longSideRem) gives width + aspectRatio; preview long side 15rem (portrait ~11×15rem, wide 15rem wide), patron long side 2.5rem. Preview gets max-w-full for narrow columns.
+- Patron: aria-hidden grid absolutely placed top-3 right-3 in the (now relative) fieldset, outside the button so the button's accessible name and `fieldset button > span` frame selector are unchanged; width label above the frame, height label to its right. No radius on the patron frame: a drawing, not a surface.
+- ImageField and Anecdote form pass THEME_IMAGE_RULE. Item 8 decides how the Wide Image zone is built (ImageField is default.webp-centric; Wide zone needs « Aucune image secondaire » and no default).
+- Tests: theme-image.test.tsx gains a Wide-rule ImageDropZone describe (accepts 1600×900 + 1600 / 900 preview, refuses 750×1024 with the 1600 message, help line, patron with/without image) + Theme Image patron; aspect assertions now on style.aspectRatio; anecdotes test checks 750/1024 patron.
+- Files: apps/admin/src/features/curation/components/{image-drop-zone,image-field,anecdote-form}.tsx, components/{theme-image,anecdotes-workspace}.test.tsx.
+- Next: item 7 (theme-image-upload double upload + one write) before item 8 (form).
+
+## Item 7 — one SAVE uploads 0, 1 or 2 images, then one write (done)
+- saveThemeWithImage → saveThemeWithImages({ id, theme, files: ThemeImageFiles }), ThemeImageFiles = Partial<Record<ThemeImageSlotEnum, File>> (exported for item 8's form state). Loops slots in enum order, uploads sequentially (a new Theme's 2nd upload needs newThemeId = 1st path's first segment), writes path + token per slot into one payload, one PATCH/POST.
+- Expected image per slot: theme.expectedImage / expectedWideImage, falling back to theme[slot] only when undefined (null expectedWideImage is meaningful: no Wide Image yet).
+- Lost response: recoverLostWrite finds the Theme holding any uploaded path, cleans each upload whose previous image is neither null nor default.webp, one cleanupToken per failed deletion (same shape as the API's cleanupTokens).
+- Payload built by typed index assignment in the loop, not reduce+spread (biome noAccumulatingSpread).
+- Form still holds one `file` (image slot): passes files: { image: file } — item 8 adds the wide zone + files state.
+- Tests: new describe « one write for both images » (2 files, wide only, none, new Theme newThemeId); interrupted: recovery by Wide path with null previous, both replaced + one cleanup failure → one token.
+- Files: apps/admin/src/features/curation/{theme-image-upload,theme-image-upload.test,api}.ts, components/theme-form.tsx.
+- Next: item 8 (two-zone form). Note the wide reset dialog + reset mutation slot param are still to wire.
+
+## Item 8 — two-zone Theme form (done)
+- Form maps Object.values(ThemeImageSlotEnum) to one Field + ImageField per slot; IMAGE_FIELD_LABEL table holds label + hint. Field gains optional `hint` (grey, normal case, same line as the label).
+- State: files: ThemeImageFiles (pickFile sets slot → file ?? undefined), resetSlot: slot | null replaces isResetShown. SAVE passes files straight to saveThemeWithImages.
+- ImageField takes slot (SLOT_FIELD table: rule + alt) and path: string | null. Slot-agnostic rules: resettable = path not null and not default.webp; empty frame reads « Aucune image secondaire » when path null, else loading label; caption only when a path exists.
+- Reset: useResetThemeImage takes AdminThemeImageReset & { id } (sends slot). After reset the form syncs BOTH image fields from the stored Theme (it is the truth). Feedback per slot (RESET_FEEDBACK).
+- ThemeImageResetDialog takes slot + publicBaseUrl (builds the default.webp URL itself, IMAGE only); RESET_COPY per slot: wide confirm label « Supprimer », consequence « Le thème n’aura plus d’image secondaire. », no preview.
+- Typographic apostrophe (’) in hints, like every admin string; PRD's ' is shorthand.
+- Cleanup tokens: unchanged mechanism already slot-agnostic; test covers a replaced Wide Image token kept, stored, retried.
+- Tests: theme-image.test.tsx « the Wide Image zone » (labels, empty, 16:9 stored, drop+SAVE, reset dialog, cleanup retry); helpers button/choose/click take a `within` scope, zone(i) = i-th drop zone.
+- Not done: both drop zones share fieldset aria-label « Importer une image » and input label « Choisir une image » (a11y names not slot-specific) — candidate polish.
+- Files: apps/admin/src/features/curation/api.ts, components/{field,image-field,theme-form,theme-image-reset-dialog,theme-image.test}.tsx.
+- Next: item 9 (carousel skill) or 10 (ADR 0007).
+
+## Item 9 — carousel cover draws the Wide Image (done)
+- fetch.ts: Theme type gains wideImageUrl: string | null; listing appends « — sans image secondaire »; a matched Theme without it exits 1 « Ajoute l'image secondaire du thème dans l'admin » before fetching Questions.
+- render.ts: Spec theme.wideImageUrl: string (fetch already refuses null). One download(url) helper, both images fetched in parallel; cover <img> is the Wide Image at exactly 888 × 500 (= content width), no object-fit needed (1600×900 → 888×500 is 16:9 within 1px). Accent ring moved from border to box-shadow 0 0 0 6px so it sits outside the frame (a border would eat 12px and force a crop). Last slide's tilted card still themeImage.
+- SKILL.md: spec theme lists wideImageUrl; fetch section explains the « sans image secondaire » flag/refusal; render line names which image goes where.
+- Verified in sandbox: fetch.ts against a Bun.serve stub (list flag, null → exit 1, matched → JSON); render.ts on file:// 1600×900 + 750×1024 WebPs reaches the Chrome step and slide-1.html embeds the wide bytes in the 888×500 img. NOT verified: the PNGs (no Chrome in sandbox, playwright download blocked).
+- HOST CHECK: the cover frame grew 430 → 500px, adding 70px to an already tight cover. By estimate a 3-line anecdote (60–90 chars) may now push the chip/footer; render a long anecdote and eyeball 01.png. If it overflows, take the 70px from the cover's own spacing (margins 44/28, pill 64) or lower the anecdote font steps.
+- Files: .claude/skills/mentis-carousel/{fetch.ts,render.ts,SKILL.md}.
+- Next: item 10 (ADR 0007 rewrite), last item.
+
+## Item 10 — ADR 0007 rewritten in place (done)
+- Same title and sections, forward-only: two images (Theme Image + Wide Image), slot field on the 3 routes (default image), both paths (.webp / -wide.webp), one write per SAVE, authorization bound to slot, 409 on stale expected image of either slot.
+- Wide Image: no default, reset sets null, 400 when none, never gates Published; cleanup rechecks image AND wide_image; one cleanup token per failed deletion, bound to its slot.
+- Consequences: one rule per slot (750×1024/204 800, 1600×900/409 600), Anecdote shares the Theme Image rule, 2 MiB API/bucket cap for both, Theme deletion deletes neither image, /app/themes wideImageUrl. Dropped « No database migration » (this feature needs one).
+- ADR 0010: « the admin image rule it shares with Themes » → « the Theme Image rule » (one phrase, now that there are two rules).
+- Files: docs/adr/0007-theme-image-bytes-never-transit-the-api.md, docs/adr/0010-anecdote-images-transit-the-api-validated-never-transformed.md.
+- All PRD items pass. Host: full bun run check (API suite + knip), migration:generate, item 9 cover-height eyeball.

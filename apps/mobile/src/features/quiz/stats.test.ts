@@ -127,6 +127,7 @@ describe("deviceTallies", () => {
     id,
     name: id,
     imageUrl: `https://cdn.example.com/${id}.webp`,
+    wideImageUrl: null,
     questionCount: 20,
     category,
   });

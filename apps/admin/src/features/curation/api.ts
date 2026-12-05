@@ -3,6 +3,7 @@ import {
   type AdminCategoryWrite,
   type AdminQuestionListResponse,
   type AdminQuestionWrite,
+  type AdminThemeImageReset,
   type AdminThemeListResponse,
   adminAnecdoteListResponseSchema,
   adminAnecdoteResponseSchema,
@@ -18,7 +19,7 @@ import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tansta
 
 import { deleteFromApi, getFromApi, putFileToApi, sendToApi } from "@/lib/api/client";
 
-import { saveThemeWithImage } from "./theme-image-upload";
+import { saveThemeWithImages } from "./theme-image-upload";
 
 const curationKeys = {
   categories: ["curation", "categories"] as const,
@@ -121,7 +122,7 @@ export function useDeleteCategory() {
 export function useSaveTheme() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: saveThemeWithImage,
+    mutationFn: saveThemeWithImages,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: curationKeys.themes }),
   });
 }
@@ -234,8 +235,8 @@ export function useThemeImageConfig() {
 export function useResetThemeImage() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, expectedImage }: { id: string; expectedImage: string }) =>
-      sendToApi("POST", `/themes/${id}/image/reset`, { expectedImage }, adminThemeResponseSchema),
+    mutationFn: async ({ id, ...reset }: AdminThemeImageReset & { id: string }) =>
+      sendToApi("POST", `/themes/${id}/image/reset`, reset, adminThemeResponseSchema),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: curationKeys.themes }),
   });
 }

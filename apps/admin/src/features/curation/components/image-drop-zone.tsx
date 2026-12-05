@@ -1,10 +1,19 @@
 "use client";
 
 import Image from "next/image";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
-import { selectedImageError } from "../image-rule";
+import { type CSSProperties, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ImageRule, selectedImageError } from "../image-rule";
+
+const PREVIEW_LONG_SIDE_REM = 15;
+const PATRON_LONG_SIDE_REM = 2.5;
+
+const frameOf = (rule: ImageRule, longSideRem: number): CSSProperties => ({
+  width: `${longSideRem * Math.min(1, rule.width / rule.height)}rem`,
+  aspectRatio: `${rule.width} / ${rule.height}`,
+});
 
 interface ImageDropZoneProps {
+  rule: ImageRule;
   imageUrl: string | null;
   imageAlt: string;
   emptyFrameLabel?: string;
@@ -16,6 +25,7 @@ interface ImageDropZoneProps {
 }
 
 export const ImageDropZone = ({
+  rule,
   imageUrl,
   imageAlt,
   emptyFrameLabel,
@@ -53,13 +63,14 @@ export const ImageDropZone = ({
   const pick = async (files: File[]) => {
     if (isBusy || files.length === 0) return;
     const current = ++generation.current;
-    const ruleError = await selectedImageError(files);
+    const ruleError = await selectedImageError(files, rule);
     if (current !== generation.current) return;
     setError(ruleError);
     if (ruleError === null) onFileChange(files[0]);
   };
 
   const shownUrl = preview ?? imageUrl;
+  const previewFrame = frameOf(rule, PREVIEW_LONG_SIDE_REM);
 
   return (
     <div className="flex flex-col gap-3">
@@ -88,7 +99,7 @@ export const ImageDropZone = ({
           setIsDragging(false);
           void pick(Array.from(event.dataTransfer.files));
         }}
-        className={`rounded-lg border border-dashed p-4 transition-colors focus-within:border-sky-500 focus-within:bg-sky-50 ${isDragging ? "border-sky-500 bg-sky-50" : "border-zinc-300 bg-zinc-50 hover:border-sky-400 hover:bg-sky-50"}`}
+        className={`relative rounded-lg border border-dashed p-4 transition-colors focus-within:border-sky-500 focus-within:bg-sky-50 ${isDragging ? "border-sky-500 bg-sky-50" : "border-zinc-300 bg-zinc-50 hover:border-sky-400 hover:bg-sky-50"}`}
       >
         <button
           type="button"
@@ -98,18 +109,21 @@ export const ImageDropZone = ({
           className="flex w-full flex-col items-center gap-3 rounded-lg text-sm text-zinc-600 outline-none disabled:cursor-wait"
         >
           {shownUrl ? (
-            <span className="relative block aspect-[750/1024] w-40">
+            <span className="relative block max-w-full" style={previewFrame}>
               <Image
                 src={shownUrl}
                 alt={file ? "Aperçu de l’image sélectionnée" : imageAlt}
                 fill
-                sizes="160px"
+                sizes={`${PREVIEW_LONG_SIDE_REM}rem`}
                 unoptimized
                 className="rounded-lg object-contain"
               />
             </span>
           ) : (
-            <span className="flex aspect-[750/1024] w-40 items-center justify-center rounded-lg border border-dashed border-zinc-300">
+            <span
+              className="flex max-w-full items-center justify-center rounded-lg border border-dashed border-zinc-300"
+              style={previewFrame}
+            >
               {emptyFrameLabel}
             </span>
           )}
@@ -117,6 +131,17 @@ export const ImageDropZone = ({
             {isDragging ? "Déposez votre image ici" : "Glissez une image ou choisissez un fichier"}
           </span>
         </button>
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-3 right-3 grid grid-cols-[auto_auto] items-center gap-1 text-xs text-zinc-400"
+        >
+          <span className="text-center">{rule.width}</span>
+          <span
+            className="row-start-2 border border-zinc-400"
+            style={frameOf(rule, PATRON_LONG_SIDE_REM)}
+          />
+          <span className="row-start-2">{rule.height}</span>
+        </span>
         <input
           ref={input}
           type="file"
@@ -133,8 +158,8 @@ export const ImageDropZone = ({
       </fieldset>
       {caption}
       <p id={helpId} className="text-xs text-zinc-500">
-        Image <strong>WebP</strong> · <strong>750 × 1024 px</strong> · <strong>200 Ko</strong>{" "}
-        maximum.
+        Image <strong>WebP</strong> · <strong>{`${rule.width} × ${rule.height} px`}</strong> ·{" "}
+        <strong>{rule.maxKilobytes} Ko</strong> maximum.
       </p>
       {file ? (
         <div className="flex flex-col gap-2 text-xs text-zinc-600">

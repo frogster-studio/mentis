@@ -9,14 +9,20 @@ export type ThemeFormState = {
   name: string;
   categoryId: string;
   image: string;
+  wideImage: string | null;
 };
 
 export function blankThemeForm(categoryId: string | null): ThemeFormState {
-  return { name: "", categoryId: categoryId ?? "", image: DEFAULT_THEME_IMAGE };
+  return { name: "", categoryId: categoryId ?? "", image: DEFAULT_THEME_IMAGE, wideImage: null };
 }
 
 export function toThemeForm(theme: AdminThemeResponse): ThemeFormState {
-  return { name: theme.name, categoryId: theme.categoryId, image: theme.image };
+  return {
+    name: theme.name,
+    categoryId: theme.categoryId,
+    image: theme.image,
+    wideImage: theme.wideImage,
+  };
 }
 
 // Null until the form is complete, so the same contract decides what the save button may send.

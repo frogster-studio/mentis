@@ -22,6 +22,7 @@ const theme = (name: string, patch: Partial<Theme> = {}): Theme => ({
   name,
   categoryId: HISTOIRE,
   image: "default.webp",
+  wideImage: null,
   published: true,
   questionCount: 0,
   readyQuestionCount: 0,

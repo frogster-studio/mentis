@@ -24,6 +24,14 @@ _Avoid_: live, active, visible (of a Theme)
 The Editor's optional aside that completes a Question's Canonical Answer once it is known — never a hint toward it. Absent is null; it never gates Ready To Be Published.
 _Avoid_: hint, clue, note, comment
 
+**Theme Image**:
+A Theme's portrait picture, the one the app shows Players. Every Theme has one; `default.webp` stands in until the Editor sets their own.
+_Avoid_: main image, cover
+
+**Wide Image**:
+A Theme's optional 16:9 picture for social carousels, never shown in the app. Absent is null, with no stand-in; it never gates Published.
+_Avoid_: thumbnail, horizontal thumbnail, secondary image, cover
+
 **Visible**:
 The derived state of a Category holding at least one Published Theme. Never stored, never toggled.
 _Avoid_: published (of a Category)

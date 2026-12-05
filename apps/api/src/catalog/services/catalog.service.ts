@@ -45,11 +45,12 @@ export class CatalogService {
   // Competition draws through these four, so a Theme or Question row stays this feature's alone.
   async themesWithQuestionCounts(): Promise<ThemeWithQuestionCount[]> {
     const themes = await this.catalogRepository.themesWithQuestionCounts();
-    return themes.map(({ id, name, questionCount, ...stored }) => ({
+    return themes.map(({ id, name, questionCount, wideImage, ...stored }) => ({
       id,
       name,
       questionCount,
       ...this.visuals(stored),
+      wideImageUrl: wideImage === null ? null : themeImageUrl(this.env.SUPABASE_URL, wideImage),
     }));
   }
 

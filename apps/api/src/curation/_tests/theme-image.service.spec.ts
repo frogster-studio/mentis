@@ -1,4 +1,5 @@
 import { type AdminThemeWrite, DEFAULT_THEME_IMAGE } from "@mentis/contracts/admin";
+import { ThemeImageSlotEnum } from "@mentis/contracts/enums";
 import { ConflictException } from "@nestjs/common";
 import { createClient, StorageApiError, type SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -30,9 +31,31 @@ const write = (image = current.image): AdminThemeWrite => ({
   categoryId,
   image,
   expectedImage: current.image,
+  wideImage: current.wideImage,
 });
 const sign = () =>
-  images.createUploadUrl({ themeId: id, name: "Nom modifié", expectedImage: current.image });
+  images.createUploadUrl({
+    slot: ThemeImageSlotEnum.IMAGE,
+    themeId: id,
+    name: "Nom modifié",
+    expectedImage: current.image,
+  });
+const signWide = () =>
+  images.createUploadUrl({
+    slot: ThemeImageSlotEnum.WIDE_IMAGE,
+    themeId: id,
+    name: "Nom modifié",
+    expectedImage: current.wideImage,
+  });
+const writeWide = (upload: { path: string; token: string }): AdminThemeWrite => ({
+  ...write(),
+  wideImage: upload.path,
+  wideImageUploadToken: upload.token,
+});
+const resetImage = (expectedImage: string) =>
+  curation.resetThemeImage(id, { slot: ThemeImageSlotEnum.IMAGE, expectedImage });
+const slotOf = (token: string) =>
+  JSON.parse(Buffer.from(token.split(".")[0], "base64url").toString()).slot;
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -43,11 +66,16 @@ beforeEach(() => {
     slug: "les-simpson",
     name: "Les Simpson",
     image: "old.webp",
+    wideImage: null,
     published: false,
     updatedAt: new Date("2026-09-01T00:00:00Z"),
   });
-  repository.findTheme.mockImplementation(async () => ({ ...current }));
-  repository.isImageReferenced.mockImplementation(async ({ image }) => image === current.image);
+  repository.findTheme.mockImplementation(async (themeId) =>
+    themeId === current.id ? { ...current } : null,
+  );
+  repository.isImageReferenced.mockImplementation(
+    async (path) => path === current.image || path === current.wideImage,
+  );
   repository.updateTheme.mockImplementation(async (patch, expected) => {
     events.push("database");
     if (expected.image !== current.image) throw new ConflictException();
@@ -97,7 +125,11 @@ describe("image authorization", () => {
     expect(storage.createSignedUploadUrl.mock.calls[0]).toEqual([first.path]);
   });
   it("derives the initial slug and separates new themes with colliding names", async () => {
-    const input = { name: "Été & Soleil", expectedImage: DEFAULT_THEME_IMAGE };
+    const input = {
+      slot: ThemeImageSlotEnum.IMAGE,
+      name: "Été & Soleil",
+      expectedImage: DEFAULT_THEME_IMAGE,
+    };
     const first = await images.createUploadUrl(input);
     const second = await images.createUploadUrl(input);
     expect(first.path).toMatch(/\/ete-soleil.webp$/);
@@ -105,7 +137,12 @@ describe("image authorization", () => {
   });
   it("refuses signing against a stale image", async () => {
     await expect(
-      images.createUploadUrl({ themeId: id, name: "Les Simpson", expectedImage: "stale.webp" }),
+      images.createUploadUrl({
+        slot: ThemeImageSlotEnum.IMAGE,
+        themeId: id,
+        name: "Les Simpson",
+        expectedImage: "stale.webp",
+      }),
     ).rejects.toThrow(ConflictException);
     expect(storage.createSignedUploadUrl).not.toHaveBeenCalled();
   });
@@ -245,29 +282,29 @@ describe("image persistence and cleanup", () => {
       imageUploadToken: upload.token,
     });
     expect(stored.image).toBe(upload.path);
-    expect(stored.cleanupToken).toBeTypeOf("string");
-    await images.cleanup(stored.cleanupToken ?? "");
+    expect(stored.cleanupTokens).toHaveLength(1);
+    await images.cleanup(stored.cleanupTokens?.[0] ?? "");
     expect(storage.remove).toHaveBeenCalledTimes(2);
   });
   it("also offers cleanup after a network interruption", async () => {
     storage.remove.mockRejectedValue(new TypeError("fetch failed"));
-    const stored = await curation.resetThemeImage(id, "old.webp");
+    const stored = await resetImage("old.webp");
     expect(stored.image).toBe(DEFAULT_THEME_IMAGE);
-    expect(stored.cleanupToken).toBeTruthy();
+    expect(stored.cleanupTokens).toHaveLength(1);
   });
   it("resets immediately and deletes only after the default reference is saved", async () => {
-    expect((await curation.resetThemeImage(id, "old.webp")).image).toBe(DEFAULT_THEME_IMAGE);
+    expect((await resetImage("old.webp")).image).toBe(DEFAULT_THEME_IMAGE);
     expect(events).toEqual(["database", "delete"]);
   });
   it("preserves a custom image when resetting fails in the database", async () => {
     repository.updateTheme.mockRejectedValue(new Error("offline"));
-    await expect(curation.resetThemeImage(id, "old.webp")).rejects.toThrow("offline");
+    await expect(resetImage("old.webp")).rejects.toThrow("offline");
     expect(current.image).toBe("old.webp");
     expect(storage.remove).not.toHaveBeenCalled();
   });
   it("never deletes default.webp on replacement, reset, or cleanup", async () => {
     current.image = DEFAULT_THEME_IMAGE;
-    await expect(curation.resetThemeImage(id, DEFAULT_THEME_IMAGE)).rejects.toThrow("déjà");
+    await expect(resetImage(DEFAULT_THEME_IMAGE)).rejects.toThrow("déjà");
     const upload = await sign();
     await curation.updateTheme(id, { ...write(upload.path), imageUploadToken: upload.token });
     await expect(images.cleanup(upload.token)).rejects.toThrow("ne peut pas");
@@ -275,7 +312,7 @@ describe("image persistence and cleanup", () => {
   });
   it("can delete a custom image belonging to a theme whose slug is default", async () => {
     current.image = `${id}/version/default.webp`;
-    await curation.resetThemeImage(id, current.image);
+    await resetImage(current.image);
     expect(storage.remove).toHaveBeenCalledWith([`${id}/version/default.webp`]);
   });
   it("never deletes a custom image still referenced by a theme", async () => {
@@ -288,9 +325,180 @@ describe("image persistence and cleanup", () => {
       name: "New",
       categoryId,
       image: DEFAULT_THEME_IMAGE,
+      wideImage: null,
     });
     expect(stored.image).toBe(DEFAULT_THEME_IMAGE);
+    expect(stored.wideImage).toBeNull();
     expect(storage.remove).not.toHaveBeenCalled();
     expect(storage.info).not.toHaveBeenCalled();
+  });
+});
+
+describe("wide image slot", () => {
+  it("signs a -wide.webp path under the immutable slug of the theme folder", async () => {
+    const upload = await signWide();
+    expect(upload.path).toMatch(new RegExp(`^${id}/[a-f0-9-]{36}/les-simpson-wide.webp$`));
+    expect(storage.createSignedUploadUrl.mock.calls[0]).toEqual([upload.path]);
+  });
+  it.each([
+    [null, "stale.webp"],
+    ["current-wide.webp", null],
+  ])(
+    "refuses signing when the stored Wide Image is %j but %j was expected",
+    async (stored, expected) => {
+      current.wideImage = stored;
+      await expect(
+        images.createUploadUrl({
+          slot: ThemeImageSlotEnum.WIDE_IMAGE,
+          themeId: id,
+          name: "Les Simpson",
+          expectedImage: expected,
+        }),
+      ).rejects.toThrow(ConflictException);
+      expect(storage.createSignedUploadUrl).not.toHaveBeenCalled();
+    },
+  );
+  it("authorizes a fresh Wide Image upload after checking its Storage metadata", async () => {
+    const upload = await signWide();
+    await expect(images.authorize(writeWide(upload), current)).resolves.toBe(id);
+    expect(storage.info).toHaveBeenCalledWith(upload.path);
+  });
+  it("needs no authorization for a Theme that keeps having no Wide Image", async () => {
+    await expect(images.authorize(write(), current)).resolves.toBeUndefined();
+    expect(storage.info).not.toHaveBeenCalled();
+  });
+  it("rejects a Wide Image token used for the image slot", async () => {
+    const upload = await signWide();
+    await expect(
+      images.authorize({ ...write(upload.path), imageUploadToken: upload.token }, current),
+    ).rejects.toThrow("plus valide");
+  });
+  it("rejects an image token used for the Wide Image slot", async () => {
+    const upload = await sign();
+    await expect(images.authorize(writeWide(upload), current)).rejects.toThrow("plus valide");
+  });
+  it("rejects an expired Wide Image authorization", async () => {
+    const upload = await signWide();
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 3 * 60 * 60 * 1000);
+    await expect(images.authorize(writeWide(upload), current)).rejects.toThrow("plus valide");
+    vi.restoreAllMocks();
+  });
+  it("rejects a Wide Image authorization bound to another Theme", async () => {
+    const upload = await signWide();
+    const other = Object.assign(new ThemeEntity(), current, {
+      id: "5c2e0d3a-0000-4000-8000-000000000002",
+    });
+    await expect(images.authorize(writeWide(upload), other)).rejects.toThrow("plus valide");
+  });
+  it("rejects a Wide Image authorization bound to a previous Wide Image since replaced", async () => {
+    const upload = await signWide();
+    current.wideImage = "winner-wide.webp";
+    await expect(images.authorize(writeWide(upload), current)).rejects.toThrow("plus valide");
+  });
+  it.each([
+    [{ contentType: "image/jpeg", size: 100 }, "format WebP"],
+    [{ size: 2 * 1024 * 1024 + 1 }, "dépasse 2 Mo"],
+    [{ size: 0 }, "vide"],
+  ])("refuses invalid stored Wide Image info %j", async (patch, message) => {
+    const upload = await signWide();
+    const result = await storage.info(upload.path);
+    if (!result.data) throw new Error("Missing test fixture");
+    storage.info.mockResolvedValue({ data: { ...result.data, ...patch }, error: null });
+    await expect(images.authorize(writeWide(upload), current)).rejects.toThrow(message);
+  });
+  it("authorizes both images of a new Theme when they share the id it will be born with", async () => {
+    const first = await images.createUploadUrl({
+      slot: ThemeImageSlotEnum.IMAGE,
+      name: "Été",
+      expectedImage: DEFAULT_THEME_IMAGE,
+    });
+    const newThemeId = first.path.split("/")[0];
+    const second = await images.createUploadUrl({
+      slot: ThemeImageSlotEnum.WIDE_IMAGE,
+      newThemeId,
+      name: "Été",
+      expectedImage: null,
+    });
+    expect(second.path).toMatch(new RegExp(`^${newThemeId}/[a-f0-9-]{36}/ete-wide.webp$`));
+    const theme = {
+      name: "Été",
+      categoryId,
+      image: first.path,
+      imageUploadToken: first.token,
+      wideImage: second.path,
+      wideImageUploadToken: second.token,
+    };
+    await expect(images.authorize(theme)).resolves.toBe(newThemeId);
+  });
+  it("refuses the two images of a new Theme minted in different folders", async () => {
+    const input = { name: "Été", expectedImage: null } as const;
+    const first = await images.createUploadUrl({
+      ...input,
+      slot: ThemeImageSlotEnum.IMAGE,
+      expectedImage: DEFAULT_THEME_IMAGE,
+    });
+    const second = await images.createUploadUrl({ ...input, slot: ThemeImageSlotEnum.WIDE_IMAGE });
+    const theme = {
+      name: "Été",
+      categoryId,
+      image: first.path,
+      imageUploadToken: first.token,
+      wideImage: second.path,
+      wideImageUploadToken: second.token,
+    };
+    await expect(images.authorize(theme)).rejects.toThrow("même thème");
+  });
+  it("refuses to mint a new Theme's folder under the id of an existing Theme", async () => {
+    await expect(
+      images.createUploadUrl({
+        slot: ThemeImageSlotEnum.WIDE_IMAGE,
+        newThemeId: id,
+        name: "Été",
+        expectedImage: null,
+      }),
+    ).rejects.toThrow(ConflictException);
+    expect(storage.createSignedUploadUrl).not.toHaveBeenCalled();
+  });
+  it("never deletes a path any Theme still holds as its Wide Image", async () => {
+    const upload = await signWide();
+    current.wideImage = upload.path;
+    const replaced = Object.assign(new ThemeEntity(), current, { wideImage: "new-wide.webp" });
+    const token = await images.cleanupAfterSave(
+      ThemeImageSlotEnum.WIDE_IMAGE,
+      replaced,
+      upload.path,
+    );
+    expect(token).toBeTypeOf("string");
+    await expect(images.cleanup(token ?? "")).rejects.toThrow("encore utilisée");
+    expect(storage.remove).not.toHaveBeenCalled();
+  });
+  it("deletes the replaced Wide Image once no Theme references it", async () => {
+    const replaced = Object.assign(new ThemeEntity(), current, { wideImage: "new-wide.webp" });
+    await expect(
+      images.cleanupAfterSave(ThemeImageSlotEnum.WIDE_IMAGE, replaced, "old-wide.webp"),
+    ).resolves.toBeUndefined();
+    expect(storage.remove).toHaveBeenCalledWith(["old-wide.webp"]);
+  });
+  it("returns a cleanup token carrying the Wide Image slot when the removal fails", async () => {
+    storage.remove.mockResolvedValueOnce({ error: new Error("offline") });
+    const token = await images.cleanupAfterSave(
+      ThemeImageSlotEnum.WIDE_IMAGE,
+      current,
+      "old-wide.webp",
+    );
+    expect(slotOf(token ?? "")).toBe(ThemeImageSlotEnum.WIDE_IMAGE);
+    await images.cleanup(token ?? "");
+    expect(storage.remove).toHaveBeenCalledTimes(2);
+  });
+  it("has nothing to clean up when the Theme had no Wide Image before", async () => {
+    await expect(
+      images.cleanupAfterSave(ThemeImageSlotEnum.WIDE_IMAGE, current, null),
+    ).resolves.toBeUndefined();
+    expect(storage.remove).not.toHaveBeenCalled();
+  });
+  it("refuses a cleanup with no previous Wide Image to delete", async () => {
+    const upload = await signWide();
+    await expect(images.cleanup(upload.token)).rejects.toThrow("Aucune ancienne image");
+    expect(storage.remove).not.toHaveBeenCalled();
   });
 });

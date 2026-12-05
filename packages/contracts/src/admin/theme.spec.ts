@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { ThemeImageSlotEnum } from "../enums";
 import {
+  adminThemeImageResetSchema,
   adminThemeImageUploadResponseSchema,
+  adminThemeImageUploadSchema,
   adminThemeListResponseSchema,
   adminThemeResponseSchema,
   adminThemeStagingSchema,
@@ -14,6 +17,7 @@ const theme = {
   name: "Les Simpson",
   categoryId: CATEGORY_ID,
   image: "les-simpson.webp",
+  wideImage: null,
   published: true,
 };
 
@@ -22,6 +26,16 @@ const listed = { ...theme, questionCount: 24, readyQuestionCount: 20 };
 describe("adminThemeResponseSchema", () => {
   it("carries the staging flag and the stored image path", () => {
     expect(adminThemeResponseSchema.parse(theme)).toEqual(theme);
+  });
+
+  it("carries the stored Wide Image path", () => {
+    const wide = { ...theme, wideImage: "theme/upload/les-simpson-wide.webp" };
+    expect(adminThemeResponseSchema.parse(wide)).toEqual(wide);
+  });
+
+  it("refuses a Theme whose Wide Image is absent rather than null", () => {
+    const { wideImage: _dropped, ...absent } = theme;
+    expect(adminThemeResponseSchema.safeParse(absent).success).toBe(false);
   });
 
   it("holds back the slug a write never authored", () => {
@@ -51,7 +65,12 @@ describe("adminThemeListResponseSchema", () => {
   });
 });
 
-const write = { name: "Les Simpson", categoryId: CATEGORY_ID, image: "les-simpson.webp" };
+const write = {
+  name: "Les Simpson",
+  categoryId: CATEGORY_ID,
+  image: "les-simpson.webp",
+  wideImage: null,
+};
 
 describe("adminThemeWriteSchema", () => {
   it("keeps the Theme the Editor authored, trimmed", () => {
@@ -119,9 +138,54 @@ describe("theme image defaults", () => {
       "default.webp",
     );
   });
-  it("carries a cleanup token when the save succeeded but cleanup failed", () => {
-    expect(adminThemeResponseSchema.parse({ ...theme, cleanupToken: "retry" }).cleanupToken).toBe(
-      "retry",
+  it("carries a cleanup token per image whose deletion failed after the save", () => {
+    expect(
+      adminThemeResponseSchema.parse({ ...theme, cleanupTokens: ["retry", "retry-wide"] })
+        .cleanupTokens,
+    ).toEqual(["retry", "retry-wide"]);
+  });
+});
+
+describe("wide image write", () => {
+  it("is born without a Wide Image when the write names none", () => {
+    expect(
+      adminThemeWriteSchema.parse({ name: "New theme", categoryId: CATEGORY_ID }).wideImage,
+    ).toBeNull();
+  });
+  it("carries the Wide Image path, its expected predecessor and its upload token", () => {
+    const wide = {
+      ...write,
+      wideImage: "theme/upload/les-simpson-wide.webp",
+      expectedWideImage: null,
+      wideImageUploadToken: "signed",
+    };
+    expect(adminThemeWriteSchema.parse(wide)).toEqual(wide);
+  });
+  it("refuses a blank Wide Image path", () => {
+    expect(adminThemeWriteSchema.safeParse({ ...write, wideImage: "  " }).success).toBe(false);
+  });
+});
+
+describe("theme image slot", () => {
+  const slotted = { name: "Les Simpson", expectedImage: "les-simpson.webp" };
+  it.each([
+    ["upload", adminThemeImageUploadSchema],
+    ["reset", adminThemeImageResetSchema],
+  ])("defaults the %s slot to the Theme Image", (_route, schema) => {
+    expect(schema.parse(slotted).slot).toBe(ThemeImageSlotEnum.IMAGE);
+  });
+  it("signs a Wide Image the Theme does not hold yet", () => {
+    expect(
+      adminThemeImageUploadSchema.parse({
+        ...slotted,
+        slot: ThemeImageSlotEnum.WIDE_IMAGE,
+        expectedImage: null,
+      }),
+    ).toEqual({ name: "Les Simpson", slot: ThemeImageSlotEnum.WIDE_IMAGE, expectedImage: null });
+  });
+  it("refuses a slot no Theme field answers to", () => {
+    expect(adminThemeImageUploadSchema.safeParse({ ...slotted, slot: "thumbnail" }).success).toBe(
+      false,
     );
   });
 });

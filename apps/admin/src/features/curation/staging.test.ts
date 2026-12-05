@@ -17,6 +17,7 @@ const theme = (patch: Partial<Theme>): Theme => ({
   name: "Les Simpson",
   categoryId: TELEVISION,
   image: "les-simpson.webp",
+  wideImage: null,
   published: false,
   questionCount: 24,
   readyQuestionCount: READY_QUESTIONS_TO_PUBLISH,
