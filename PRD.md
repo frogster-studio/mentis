@@ -187,7 +187,7 @@ Vocabulary: [apps/admin/CONTEXT.md](apps/admin/CONTEXT.md) (Theme Image, Wide Im
       "SKILL.md lists wideImageUrl in the spec's theme",
       "bun run check is green"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "docs",

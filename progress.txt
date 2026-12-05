@@ -71,3 +71,12 @@
 - Not done: both drop zones share fieldset aria-label « Importer une image » and input label « Choisir une image » (a11y names not slot-specific) — candidate polish.
 - Files: apps/admin/src/features/curation/api.ts, components/{field,image-field,theme-form,theme-image-reset-dialog,theme-image.test}.tsx.
 - Next: item 9 (carousel skill) or 10 (ADR 0007).
+
+## Item 9 — carousel cover draws the Wide Image (done)
+- fetch.ts: Theme type gains wideImageUrl: string | null; listing appends « — sans image secondaire »; a matched Theme without it exits 1 « Ajoute l'image secondaire du thème dans l'admin » before fetching Questions.
+- render.ts: Spec theme.wideImageUrl: string (fetch already refuses null). One download(url) helper, both images fetched in parallel; cover <img> is the Wide Image at exactly 888 × 500 (= content width), no object-fit needed (1600×900 → 888×500 is 16:9 within 1px). Accent ring moved from border to box-shadow 0 0 0 6px so it sits outside the frame (a border would eat 12px and force a crop). Last slide's tilted card still themeImage.
+- SKILL.md: spec theme lists wideImageUrl; fetch section explains the « sans image secondaire » flag/refusal; render line names which image goes where.
+- Verified in sandbox: fetch.ts against a Bun.serve stub (list flag, null → exit 1, matched → JSON); render.ts on file:// 1600×900 + 750×1024 WebPs reaches the Chrome step and slide-1.html embeds the wide bytes in the 888×500 img. NOT verified: the PNGs (no Chrome in sandbox, playwright download blocked).
+- HOST CHECK: the cover frame grew 430 → 500px, adding 70px to an already tight cover. By estimate a 3-line anecdote (60–90 chars) may now push the chip/footer; render a long anecdote and eyeball 01.png. If it overflows, take the 70px from the cover's own spacing (margins 44/28, pill 64) or lower the anecdote font steps.
+- Files: .claude/skills/mentis-carousel/{fetch.ts,render.ts,SKILL.md}.
+- Next: item 10 (ADR 0007 rewrite), last item.

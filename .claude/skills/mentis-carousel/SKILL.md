@@ -12,7 +12,7 @@ Talk to Hugo in French. Every word on a slide is French.
 
 ## 1. Fetch
 
-`bun .claude/skills/mentis-carousel/fetch.ts <theme words>` prints the Theme and all its served Questions as JSON. No argument lists the published Themes. It reads the public `/app/*` routes, so only what the app serves can reach a post.
+`bun .claude/skills/mentis-carousel/fetch.ts <theme words>` prints the Theme and all its served Questions as JSON. No argument lists the published Themes, flagging those « sans image secondaire »: the cover needs the Theme's Wide Image, so fetching one without it fails until Hugo adds it in the admin. It reads the public `/app/*` routes, so only what the app serves can reach a post.
 
 ## 2. Pick 3 Questions
 
@@ -53,7 +53,7 @@ Write the spec to `.carousels/<theme-slug>/spec.json`:
 
 ```json
 {
-  "theme": { "name", "imageUrl", "questionCount", "category": { "name", "color", "secondaryColor" } },
+  "theme": { "name", "imageUrl", "wideImageUrl", "questionCount", "category": { "name", "color", "secondaryColor" } },
   "cover": { "anecdote" },
   "questions": [{ "text", "answer", "wrongChoices": ["", "", ""], "reveal", "recap" }],
   "cta": { "title" },
@@ -65,7 +65,7 @@ Write the spec to `.carousels/<theme-slug>/spec.json`:
 
 `bun .claude/skills/mentis-carousel/render.ts .carousels/<theme-slug>/spec.json .carousels/<theme-slug>`
 
-This writes `01.png` to `09.png` (1080×1350) and `carousel.pdf` (the LinkedIn document), using the app's fonts, the Category's secondary colour as the squared paper, its main colour for the Theme chip and the picture border, the `mark.svg` logo in ink, and the icon's yellow-orange gradient on every button. The answer's slot among the choices depends only on the question text, so a re-render keeps the same layout. Read 3 or 4 of the slides back to check nothing overflows. Save the captions to `captions.md` beside them.
+This writes `01.png` to `09.png` (1080×1350) and `carousel.pdf` (the LinkedIn document), using the app's fonts, the Wide Image on the cover and the Theme Image on the last slide, the Category's secondary colour as the squared paper, its main colour for the Theme chip and the picture border, the `mark.svg` logo in ink, and the icon's yellow-orange gradient on every button. The answer's slot among the choices depends only on the question text, so a re-render keeps the same layout. Read 3 or 4 of the slides back to check nothing overflows. Save the captions to `captions.md` beside them.
 
 ## Where it goes
 
