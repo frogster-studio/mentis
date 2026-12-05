@@ -1,0 +1,5 @@
+## Item 1 — ThemeEntity.wideImage (done)
+- theme.entity.ts: wideImage: string | null, column wide_image varchar 255 nullable, placed right after image.
+- No migration written (Hugo runs migration:generate). No fixture broke: repo/fake fixtures don't construct full ThemeEntity literals, so check stayed green without touching tests.
+- Files: apps/api/src/_database/entities/theme.entity.ts
+- Next: item 2 (/app/themes wideImageUrl) completes the first end-to-end slice (DB column -> contract -> wire). Catalog mapper composes imageUrl today; reuse its URL composer for wideImageUrl, null passthrough.

@@ -80,7 +80,7 @@ Vocabulary: [apps/admin/CONTEXT.md](apps/admin/CONTEXT.md) (Theme Image, Wide Im
       "No file is added under apps/api/src/_database/migrations/",
       "bun run check is green"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "api",
