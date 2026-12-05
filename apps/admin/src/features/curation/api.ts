@@ -3,6 +3,7 @@ import {
   type AdminCategoryWrite,
   type AdminQuestionListResponse,
   type AdminQuestionWrite,
+  type AdminThemeImageReset,
   type AdminThemeListResponse,
   adminAnecdoteListResponseSchema,
   adminAnecdoteResponseSchema,
@@ -234,8 +235,8 @@ export function useThemeImageConfig() {
 export function useResetThemeImage() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, expectedImage }: { id: string; expectedImage: string }) =>
-      sendToApi("POST", `/themes/${id}/image/reset`, { expectedImage }, adminThemeResponseSchema),
+    mutationFn: async ({ id, ...reset }: AdminThemeImageReset & { id: string }) =>
+      sendToApi("POST", `/themes/${id}/image/reset`, reset, adminThemeResponseSchema),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: curationKeys.themes }),
   });
 }

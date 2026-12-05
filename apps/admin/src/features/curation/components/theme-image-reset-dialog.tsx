@@ -1,16 +1,35 @@
 "use client";
 
+import { DEFAULT_THEME_IMAGE } from "@mentis/contracts/admin";
+import { ThemeImageSlotEnum } from "@mentis/contracts/enums";
 import Image from "next/image";
 import { useEffect, useRef } from "react";
 import { TonalButton } from "./tonal-button";
 
+const RESET_COPY = {
+  [ThemeImageSlotEnum.IMAGE]: {
+    title: "Supprimer l’image du thème",
+    consequence:
+      "L’image actuelle sera supprimée de Supabase Storage. default.webp deviendra immédiatement l’image associée au thème.",
+    confirmLabel: "Supprimer et réinitialiser",
+  },
+  [ThemeImageSlotEnum.WIDE_IMAGE]: {
+    title: "Supprimer l’image secondaire du thème",
+    consequence:
+      "L’image secondaire actuelle sera supprimée de Supabase Storage. Le thème n’aura plus d’image secondaire.",
+    confirmLabel: "Supprimer",
+  },
+};
+
 export function ThemeImageResetDialog({
-  defaultUrl,
+  slot,
+  publicBaseUrl,
   isBusy,
   onDismiss,
   onConfirm,
 }: {
-  defaultUrl: string;
+  slot: ThemeImageSlotEnum;
+  publicBaseUrl: string;
   isBusy: boolean;
   onDismiss: () => void;
   onConfirm: () => void;
@@ -25,10 +44,11 @@ export function ThemeImageResetDialog({
       if (focused instanceof HTMLElement) focused.focus();
     };
   }, []);
+  const copy = RESET_COPY[slot];
   return (
     <dialog
       ref={dialog}
-      aria-label="Supprimer l’image du thème"
+      aria-label={copy.title}
       aria-busy={isBusy}
       onCancel={(event) => {
         event.preventDefault();
@@ -37,21 +57,20 @@ export function ThemeImageResetDialog({
       className="m-auto w-full max-w-md rounded-lg bg-white p-6 shadow-xl backdrop:bg-zinc-900/40"
     >
       <div className="flex flex-col gap-5">
-        <h2 className="text-lg text-zinc-900">Supprimer l’image du thème ?</h2>
-        <p className="text-sm text-zinc-600">
-          L’image actuelle sera supprimée de Supabase Storage. default.webp deviendra immédiatement
-          l’image associée au thème.
-        </p>
-        <div className="relative h-44 w-full">
-          <Image
-            src={defaultUrl}
-            alt="Image par défaut : default.webp"
-            fill
-            sizes="(max-width: 640px) 100vw, 400px"
-            unoptimized
-            className="rounded-lg object-contain"
-          />
-        </div>
+        <h2 className="text-lg text-zinc-900">{copy.title} ?</h2>
+        <p className="text-sm text-zinc-600">{copy.consequence}</p>
+        {slot === ThemeImageSlotEnum.IMAGE ? (
+          <div className="relative h-44 w-full">
+            <Image
+              src={`${publicBaseUrl}${DEFAULT_THEME_IMAGE}`}
+              alt="Image par défaut : default.webp"
+              fill
+              sizes="(max-width: 640px) 100vw, 400px"
+              unoptimized
+              className="rounded-lg object-contain"
+            />
+          </div>
+        ) : null}
         <div className="flex justify-end gap-4">
           <button
             type="button"
@@ -62,7 +81,7 @@ export function ThemeImageResetDialog({
             Annuler
           </button>
           <TonalButton type="button" isDisabled={isBusy} onClick={onConfirm}>
-            {isBusy ? "Suppression…" : "Supprimer et réinitialiser"}
+            {isBusy ? "Suppression…" : copy.confirmLabel}
           </TonalButton>
         </div>
       </div>

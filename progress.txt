@@ -58,3 +58,16 @@
 - Tests: new describe « one write for both images » (2 files, wide only, none, new Theme newThemeId); interrupted: recovery by Wide path with null previous, both replaced + one cleanup failure → one token.
 - Files: apps/admin/src/features/curation/{theme-image-upload,theme-image-upload.test,api}.ts, components/theme-form.tsx.
 - Next: item 8 (two-zone form). Note the wide reset dialog + reset mutation slot param are still to wire.
+
+## Item 8 — two-zone Theme form (done)
+- Form maps Object.values(ThemeImageSlotEnum) to one Field + ImageField per slot; IMAGE_FIELD_LABEL table holds label + hint. Field gains optional `hint` (grey, normal case, same line as the label).
+- State: files: ThemeImageFiles (pickFile sets slot → file ?? undefined), resetSlot: slot | null replaces isResetShown. SAVE passes files straight to saveThemeWithImages.
+- ImageField takes slot (SLOT_FIELD table: rule + alt) and path: string | null. Slot-agnostic rules: resettable = path not null and not default.webp; empty frame reads « Aucune image secondaire » when path null, else loading label; caption only when a path exists.
+- Reset: useResetThemeImage takes AdminThemeImageReset & { id } (sends slot). After reset the form syncs BOTH image fields from the stored Theme (it is the truth). Feedback per slot (RESET_FEEDBACK).
+- ThemeImageResetDialog takes slot + publicBaseUrl (builds the default.webp URL itself, IMAGE only); RESET_COPY per slot: wide confirm label « Supprimer », consequence « Le thème n’aura plus d’image secondaire. », no preview.
+- Typographic apostrophe (’) in hints, like every admin string; PRD's ' is shorthand.
+- Cleanup tokens: unchanged mechanism already slot-agnostic; test covers a replaced Wide Image token kept, stored, retried.
+- Tests: theme-image.test.tsx « the Wide Image zone » (labels, empty, 16:9 stored, drop+SAVE, reset dialog, cleanup retry); helpers button/choose/click take a `within` scope, zone(i) = i-th drop zone.
+- Not done: both drop zones share fieldset aria-label « Importer une image » and input label « Choisir une image » (a11y names not slot-specific) — candidate polish.
+- Files: apps/admin/src/features/curation/api.ts, components/{field,image-field,theme-form,theme-image-reset-dialog,theme-image.test}.tsx.
+- Next: item 9 (carousel skill) or 10 (ADR 0007).

@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
+import { ThemeImageSlotEnum } from "@mentis/contracts/enums";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getFromApi, sendToApi } from "@/lib/api/client";
 import { selectedImageError, WIDE_IMAGE_RULE } from "../image-rule";
+import type { Theme } from "../types";
 import { lossy } from "../webp-fixtures";
 import { ImageDropZone } from "./image-drop-zone";
 import { ImageField } from "./image-field";
@@ -24,7 +26,7 @@ let root: Root;
 let container: HTMLDivElement;
 const changed = vi.fn();
 const reset = vi.fn();
-const current = {
+const current: Theme = {
   id: "5c2e0d3a-0000-4000-8000-000000000001",
   name: "Les Simpson",
   categoryId: "3f1d0d3a-0000-4000-8000-000000000001",
@@ -38,26 +40,29 @@ const text = () => container.textContent ?? "";
 const alert = () => container.querySelector('[role="alert"]')?.textContent;
 const webp = (name: string) => new File([lossy(750, 1024)], name, { type: "image/webp" });
 const wideWebp = (name: string) => new File([lossy(1600, 900)], name, { type: "image/webp" });
+const zone = (index: number) =>
+  container.querySelectorAll("fieldset")[index].parentElement as HTMLElement;
 const patron = () => container.querySelector('fieldset > [aria-hidden="true"]');
-const button = (label: string) =>
-  Array.from(container.querySelectorAll("button")).find(
+const button = (label: string, within: ParentNode = container) =>
+  Array.from(within.querySelectorAll("button")).find(
     (node) => node.textContent === label,
   ) as HTMLButtonElement;
-async function choose(file: File) {
-  const input = container.querySelector("input[type=file]") as HTMLInputElement;
+async function choose(file: File, within: ParentNode = container) {
+  const input = within.querySelector("input[type=file]") as HTMLInputElement;
   Object.defineProperty(input, "files", { configurable: true, value: [file] });
   await act(async () => {
     input.dispatchEvent(new Event("change", { bubbles: true }));
   });
 }
-async function click(label: string) {
-  await act(async () => button(label).click());
+async function click(label: string, within: ParentNode = container) {
+  await act(async () => button(label, within).click());
 }
 
 function FieldHarness() {
   const [file, setFile] = useState<File | null>(null);
   return (
     <ImageField
+      slot={ThemeImageSlotEnum.IMAGE}
       path="old.webp"
       publicBaseUrl="https://images.example/"
       file={file}
@@ -70,7 +75,7 @@ function FieldHarness() {
     />
   );
 }
-async function renderForm() {
+async function renderForm(theme: Theme = current) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -78,7 +83,7 @@ async function renderForm() {
     root.render(
       <QueryClientProvider client={client}>
         <ThemeForm
-          theme={current}
+          theme={theme}
           categories={[]}
           selectedCategoryId={current.categoryId}
           isCategoryLastPublishedTheme={false}
@@ -239,6 +244,7 @@ describe("theme image field", () => {
     await act(async () =>
       root.render(
         <ImageField
+          slot={ThemeImageSlotEnum.IMAGE}
           path="default.webp"
           publicBaseUrl="https://images.example/"
           file={null}
@@ -427,6 +433,125 @@ describe("saving a replacement", () => {
     );
     vi.mocked(sendToApi).mockResolvedValueOnce({ deleted: true });
     await click("Réessayer le nettoyage");
+    expect(text()).toContain("Anciennes images supprimées");
+  });
+});
+
+describe("the Wide Image zone", () => {
+  const widePath = `${current.id}/version/les-simpson-wide.webp`;
+  const withWideImage = { ...current, wideImage: widePath };
+  const labels = () =>
+    Array.from(container.querySelectorAll("form > div > span:first-child"), (node) => [
+      node.firstChild?.textContent,
+      node.querySelector("span")?.textContent,
+    ]);
+
+  it("stacks the main image above the secondary one, each with its subtitle", async () => {
+    await renderForm();
+    expect(labels()).toContainEqual(["Image principale", "visible sur l’application"]);
+    expect(labels()).toContainEqual(["Image secondaire", "utile pour les réseaux sociaux"]);
+    expect(text().indexOf("Image principale")).toBeLessThan(text().indexOf("Image secondaire"));
+  });
+  it("reads « Aucune image secondaire » and offers no deletion when the Theme has none", async () => {
+    await renderForm();
+    expect(zone(1).textContent).toContain("Aucune image secondaire");
+    expect(zone(1).querySelector("img")).toBeNull();
+    expect(button("Supprimer l’image", zone(1))).toBeUndefined();
+  });
+  it("shows the stored Wide Image in a 16:9 frame", async () => {
+    await renderForm(withWideImage);
+    const image = zone(1).querySelector("img") as HTMLImageElement;
+    expect(image.getAttribute("src")).toBe(`https://images.example/${widePath}`);
+    expect(image.parentElement?.style.aspectRatio).toBe("1600 / 900");
+  });
+  it("marks the form dirty on a dropped 1600 × 900 WebP and stores it on SAVE", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 200 })));
+    vi.mocked(sendToApi)
+      .mockResolvedValueOnce({
+        path: widePath,
+        signedUrl: "https://storage.example/up",
+        token: "t",
+      })
+      .mockResolvedValueOnce(withWideImage);
+    await renderForm();
+    await choose(wideWebp("wide.webp"), zone(1));
+    expect(changed).toHaveBeenCalledWith(true);
+    await click("SAVE");
+    expect(sendToApi).toHaveBeenNthCalledWith(
+      1,
+      "POST",
+      "/themes/image-upload-url",
+      expect.objectContaining({ slot: "wideImage", expectedImage: null }),
+      expect.anything(),
+    );
+    expect(sendToApi).toHaveBeenLastCalledWith(
+      "PATCH",
+      `/themes/${current.id}`,
+      expect.objectContaining({
+        image: "old.webp",
+        wideImage: widePath,
+        expectedWideImage: null,
+        wideImageUploadToken: "t",
+      }),
+      expect.anything(),
+    );
+    expect(text()).toContain("Thème enregistré");
+    expect(zone(1).querySelector("img")?.getAttribute("src")).toBe(
+      `https://images.example/${widePath}`,
+    );
+  });
+  it("deletes the Wide Image after a confirmation that shows no default image", async () => {
+    vi.mocked(sendToApi).mockResolvedValueOnce({ ...withWideImage, wideImage: null });
+    await renderForm(withWideImage);
+    await click("Supprimer l’image", zone(1));
+    const dialog = container.querySelector("dialog") as HTMLDialogElement;
+    expect(dialog.open).toBe(true);
+    expect(dialog.textContent).toContain("Le thème n’aura plus d’image secondaire");
+    expect(dialog.querySelector("img")).toBeNull();
+    await click("Supprimer", dialog);
+    expect(sendToApi).toHaveBeenCalledWith(
+      "POST",
+      `/themes/${current.id}/image/reset`,
+      { slot: "wideImage", expectedImage: widePath },
+      expect.anything(),
+    );
+    expect(container.querySelector("dialog")).toBeNull();
+    expect(zone(1).textContent).toContain("Aucune image secondaire");
+    expect(zone(1).querySelector("img")).toBeNull();
+    expect(zone(0).querySelector("img")?.getAttribute("src")).toBe(
+      "https://images.example/old.webp",
+    );
+  });
+  it("keeps and retries the cleanup of a replaced Wide Image", async () => {
+    const replacement = `${current.id}/next/les-simpson-wide.webp`;
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 200 })));
+    vi.mocked(sendToApi)
+      .mockResolvedValueOnce({
+        path: replacement,
+        signedUrl: "https://storage.example/up",
+        token: "t",
+      })
+      .mockResolvedValueOnce({
+        ...current,
+        wideImage: replacement,
+        cleanupTokens: ["wide-cleanup"],
+      });
+    await renderForm(withWideImage);
+    await choose(wideWebp("wide.webp"), zone(1));
+    await click("SAVE");
+    expect(text()).toContain("suppression de l’ancienne image reste à terminer");
+    expect(localStorage.setItem).toHaveBeenCalledWith(
+      `theme-image-cleanup:v1:${current.id}`,
+      JSON.stringify(["wide-cleanup"]),
+    );
+    vi.mocked(sendToApi).mockResolvedValueOnce({ deleted: true });
+    await click("Réessayer le nettoyage");
+    expect(sendToApi).toHaveBeenLastCalledWith(
+      "POST",
+      "/themes/image-cleanup",
+      { token: "wide-cleanup" },
+      expect.anything(),
+    );
     expect(text()).toContain("Anciennes images supprimées");
   });
 });
