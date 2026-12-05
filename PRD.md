@@ -122,7 +122,7 @@ Vocabulary: [apps/admin/CONTEXT.md](apps/admin/CONTEXT.md) (Theme Image, Wide Im
       "admin-curation.e2e-spec.ts covers every case above with the fake repository",
       "bun run check is green"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "admin",

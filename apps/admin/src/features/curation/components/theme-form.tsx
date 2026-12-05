@@ -88,7 +88,7 @@ export const ThemeForm = ({
       ...new Set([
         ...pendingImageCleanup(stored.id),
         ...cleanupTokens,
-        ...(stored.cleanupToken ? [stored.cleanupToken] : []),
+        ...(stored.cleanupTokens ?? []),
       ]),
     ];
     setCleanupTokens(tokens);
@@ -107,7 +107,7 @@ export const ThemeForm = ({
     try {
       const stored = await save.mutateAsync({
         id: theme?.id,
-        theme: { ...payload, expectedImage: saved.image },
+        theme: { ...payload, expectedImage: saved.image, expectedWideImage: saved.wideImage },
         file: file ?? undefined,
       });
       setForm(toThemeForm(stored));

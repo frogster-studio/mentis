@@ -10,6 +10,7 @@ import {
   type AdminQuestionResponse,
   type AdminQuestionStaging,
   type AdminQuestionWrite,
+  type AdminThemeImageReset,
   type AdminThemeListResponse,
   type AdminThemeResponse,
   type AdminThemeStaging,
@@ -22,7 +23,6 @@ import {
   adminQuestionResponseSchema,
   adminThemeListResponseSchema,
   adminThemeResponseSchema,
-  DEFAULT_THEME_IMAGE,
 } from "@mentis/contracts/admin";
 import { ThemeImageSlotEnum } from "@mentis/contracts/enums";
 import {
@@ -36,7 +36,12 @@ import { ENV, type Env } from "../../_config/env.config";
 import { anecdoteImageUrl } from "../../catalog/utils/anecdote-image-url";
 import { CurationRepository } from "../repositories/curation.repository";
 import { slugify } from "../utils/slugify";
-import { ThemeImageService } from "./theme-image.service";
+import { initialImageOf, ThemeImageService } from "./theme-image.service";
+
+const NOTHING_TO_RESET = {
+  [ThemeImageSlotEnum.IMAGE]: "Le thème utilise déjà l’image par défaut.",
+  [ThemeImageSlotEnum.WIDE_IMAGE]: "Le thème n’a pas d’image secondaire.",
+} as const satisfies Record<ThemeImageSlotEnum, string>;
 
 @Injectable()
 export class CurationService {
@@ -106,38 +111,41 @@ export class CurationService {
     if (theme.expectedImage !== undefined && theme.expectedImage !== stored.image) {
       throw new ConflictException("L’image a changé. Rechargez le thème avant de réessayer.");
     }
+    if (theme.expectedWideImage !== undefined && theme.expectedWideImage !== stored.wideImage) {
+      throw new ConflictException(
+        "L’image secondaire a changé. Rechargez le thème avant de réessayer.",
+      );
+    }
     await this.themeImages.authorize(theme, stored);
     const updated = await this.curationRepository.updateTheme(
-      { id, name: theme.name, categoryId: theme.categoryId, image: theme.image },
+      {
+        id,
+        name: theme.name,
+        categoryId: theme.categoryId,
+        image: theme.image,
+        wideImage: theme.wideImage,
+      },
       stored,
     );
     if (updated === null) throw new NotFoundException({ message: `Unknown theme: ${id}` });
-    const cleanupToken = await this.themeImages.cleanupAfterSave(
-      ThemeImageSlotEnum.IMAGE,
-      updated,
-      stored.image,
-    );
-    return adminThemeResponseSchema.parse({ ...updated, cleanupToken });
+    const cleanupTokens = await this.themeImages.cleanupReplacedImages(updated, stored);
+    return adminThemeResponseSchema.parse({ ...updated, cleanupTokens });
   }
 
-  async resetThemeImage(id: string, expectedImage: string): Promise<AdminThemeResponse> {
+  async resetThemeImage(
+    id: string,
+    { slot, expectedImage }: AdminThemeImageReset,
+  ): Promise<AdminThemeResponse> {
     const stored = await this.curationRepository.findTheme(id);
     if (stored === null) throw new NotFoundException("Thème introuvable.");
-    if (stored.image === DEFAULT_THEME_IMAGE)
-      throw new BadRequestException("Le thème utilise déjà l’image par défaut.");
-    if (stored.image !== expectedImage)
+    const initialImage = initialImageOf(slot);
+    if (stored[slot] === initialImage) throw new BadRequestException(NOTHING_TO_RESET[slot]);
+    if (stored[slot] !== expectedImage)
       throw new ConflictException("L’image a changé. Rechargez le thème avant de réessayer.");
-    const updated = await this.curationRepository.updateTheme(
-      { id, image: DEFAULT_THEME_IMAGE },
-      stored,
-    );
+    const updated = await this.curationRepository.updateTheme({ id, [slot]: initialImage }, stored);
     if (updated === null) throw new NotFoundException("Thème introuvable.");
-    const cleanupToken = await this.themeImages.cleanupAfterSave(
-      ThemeImageSlotEnum.IMAGE,
-      updated,
-      stored.image,
-    );
-    return adminThemeResponseSchema.parse({ ...updated, cleanupToken });
+    const cleanupTokens = await this.themeImages.cleanupReplacedImages(updated, stored);
+    return adminThemeResponseSchema.parse({ ...updated, cleanupTokens });
   }
 
   // ADR 0008: the switch is stored as sent — no count is recomputed and no threshold is checked here.

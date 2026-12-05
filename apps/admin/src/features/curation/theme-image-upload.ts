@@ -71,7 +71,7 @@ export async function saveThemeWithImage(input: {
           await cleanupThemeImage(upload.token);
           return stored;
         } catch {
-          return { ...stored, cleanupToken: upload.token };
+          return { ...stored, cleanupTokens: [upload.token] };
         }
       }
     }

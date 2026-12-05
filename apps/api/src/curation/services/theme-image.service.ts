@@ -45,7 +45,7 @@ const FILE_SUFFIX = {
 } as const satisfies Record<ThemeImageSlotEnum, string>;
 
 // Before any upload a Theme holds the shared default image and no Wide Image.
-const initialImageOf = (slot: ThemeImageSlotEnum): string | null =>
+export const initialImageOf = (slot: ThemeImageSlotEnum): string | null =>
   slot === ThemeImageSlotEnum.IMAGE ? DEFAULT_THEME_IMAGE : null;
 
 @Injectable()
@@ -145,6 +145,18 @@ export class ThemeImageService {
     if (data.size > 2 * 1024 * 1024)
       throw new BadRequestException("L’image importée dépasse 2 Mo.");
     return authorization.id;
+  }
+
+  async cleanupReplacedImages(
+    updated: ThemeEntity,
+    stored: ThemeEntity,
+  ): Promise<string[] | undefined> {
+    const tokens: string[] = [];
+    for (const slot of Object.values(ThemeImageSlotEnum)) {
+      const token = await this.cleanupAfterSave(slot, updated, stored[slot]);
+      if (token) tokens.push(token);
+    }
+    return tokens.length > 0 ? tokens : undefined;
   }
 
   async cleanupAfterSave(

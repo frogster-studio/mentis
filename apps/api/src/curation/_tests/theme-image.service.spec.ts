@@ -52,6 +52,8 @@ const writeWide = (upload: { path: string; token: string }): AdminThemeWrite => 
   wideImage: upload.path,
   wideImageUploadToken: upload.token,
 });
+const resetImage = (expectedImage: string) =>
+  curation.resetThemeImage(id, { slot: ThemeImageSlotEnum.IMAGE, expectedImage });
 const slotOf = (token: string) =>
   JSON.parse(Buffer.from(token.split(".")[0], "base64url").toString()).slot;
 
@@ -280,29 +282,29 @@ describe("image persistence and cleanup", () => {
       imageUploadToken: upload.token,
     });
     expect(stored.image).toBe(upload.path);
-    expect(stored.cleanupToken).toBeTypeOf("string");
-    await images.cleanup(stored.cleanupToken ?? "");
+    expect(stored.cleanupTokens).toHaveLength(1);
+    await images.cleanup(stored.cleanupTokens?.[0] ?? "");
     expect(storage.remove).toHaveBeenCalledTimes(2);
   });
   it("also offers cleanup after a network interruption", async () => {
     storage.remove.mockRejectedValue(new TypeError("fetch failed"));
-    const stored = await curation.resetThemeImage(id, "old.webp");
+    const stored = await resetImage("old.webp");
     expect(stored.image).toBe(DEFAULT_THEME_IMAGE);
-    expect(stored.cleanupToken).toBeTruthy();
+    expect(stored.cleanupTokens).toHaveLength(1);
   });
   it("resets immediately and deletes only after the default reference is saved", async () => {
-    expect((await curation.resetThemeImage(id, "old.webp")).image).toBe(DEFAULT_THEME_IMAGE);
+    expect((await resetImage("old.webp")).image).toBe(DEFAULT_THEME_IMAGE);
     expect(events).toEqual(["database", "delete"]);
   });
   it("preserves a custom image when resetting fails in the database", async () => {
     repository.updateTheme.mockRejectedValue(new Error("offline"));
-    await expect(curation.resetThemeImage(id, "old.webp")).rejects.toThrow("offline");
+    await expect(resetImage("old.webp")).rejects.toThrow("offline");
     expect(current.image).toBe("old.webp");
     expect(storage.remove).not.toHaveBeenCalled();
   });
   it("never deletes default.webp on replacement, reset, or cleanup", async () => {
     current.image = DEFAULT_THEME_IMAGE;
-    await expect(curation.resetThemeImage(id, DEFAULT_THEME_IMAGE)).rejects.toThrow("déjà");
+    await expect(resetImage(DEFAULT_THEME_IMAGE)).rejects.toThrow("déjà");
     const upload = await sign();
     await curation.updateTheme(id, { ...write(upload.path), imageUploadToken: upload.token });
     await expect(images.cleanup(upload.token)).rejects.toThrow("ne peut pas");
@@ -310,7 +312,7 @@ describe("image persistence and cleanup", () => {
   });
   it("can delete a custom image belonging to a theme whose slug is default", async () => {
     current.image = `${id}/version/default.webp`;
-    await curation.resetThemeImage(id, current.image);
+    await resetImage(current.image);
     expect(storage.remove).toHaveBeenCalledWith([`${id}/version/default.webp`]);
   });
   it("never deletes a custom image still referenced by a theme", async () => {

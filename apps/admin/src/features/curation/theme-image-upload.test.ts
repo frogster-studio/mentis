@@ -79,7 +79,7 @@ describe("interrupted replacement", () => {
     vi.mocked(getFromApi).mockResolvedValue([stored]);
     expect(
       await saveThemeWithImage({ id: "theme", theme, file: new File(["webp"], "new.webp") }),
-    ).toEqual({ ...stored, cleanupToken: upload.token });
+    ).toEqual({ ...stored, cleanupTokens: [upload.token] });
   });
   it("does not delete anything when the commit outcome cannot be established", async () => {
     vi.mocked(sendToApi)

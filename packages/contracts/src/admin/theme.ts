@@ -13,7 +13,8 @@ export const adminThemeResponseSchema = z.object({
   image: z.string(),
   wideImage: z.string().nullable(),
   published: z.boolean(),
-  cleanupToken: z.string().optional(),
+  // One retry token per replaced image whose deletion failed.
+  cleanupTokens: z.array(z.string()).min(1).optional(),
 });
 export type AdminThemeResponse = z.infer<typeof adminThemeResponseSchema>;
 

@@ -357,7 +357,7 @@ describe("saving a replacement", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 200 })));
     vi.mocked(sendToApi)
       .mockResolvedValueOnce(upload)
-      .mockResolvedValueOnce({ ...current, image: upload.path, cleanupToken: "cleanup-token" });
+      .mockResolvedValueOnce({ ...current, image: upload.path, cleanupTokens: ["cleanup-token"] });
     await renderForm();
     await choose(webp("new.webp"));
     await click("SAVE");

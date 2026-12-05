@@ -138,10 +138,11 @@ describe("theme image defaults", () => {
       "default.webp",
     );
   });
-  it("carries a cleanup token when the save succeeded but cleanup failed", () => {
-    expect(adminThemeResponseSchema.parse({ ...theme, cleanupToken: "retry" }).cleanupToken).toBe(
-      "retry",
-    );
+  it("carries a cleanup token per image whose deletion failed after the save", () => {
+    expect(
+      adminThemeResponseSchema.parse({ ...theme, cleanupTokens: ["retry", "retry-wide"] })
+        .cleanupTokens,
+    ).toEqual(["retry", "retry-wide"]);
   });
 });
 
