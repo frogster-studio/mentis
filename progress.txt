@@ -3,3 +3,11 @@
 - No migration written (Hugo runs migration:generate). No fixture broke: repo/fake fixtures don't construct full ThemeEntity literals, so check stayed green without touching tests.
 - Files: apps/api/src/_database/entities/theme.entity.ts
 - Next: item 2 (/app/themes wideImageUrl) completes the first end-to-end slice (DB column -> contract -> wire). Catalog mapper composes imageUrl today; reuse its URL composer for wideImageUrl, null passthrough.
+
+## Item 2 — GET /app/themes serves wideImageUrl (done)
+- Contract appThemeSchema: wideImageUrl z.url().nullable(), required key (null, never absent).
+- wideImageUrl lives on ThemeWithQuestionCount, NOT ThemeVisuals: ThemeVisuals also feeds competition Attempts (themeVisualsById), which don't need it. competition eligibleThemes already picks fields explicitly, so nothing leaks.
+- Repo themesWithQuestionCounts selects + groups theme.wideImage; StoredThemeWithQuestionCount omits imageUrl|wideImageUrl, adds wideImage: string | null. Service composes via the existing themeImageUrl, null passthrough.
+- Tests: contract spec (null accepted, missing key / bare path rejected); app-content e2e one Theme with wide path, one null; competition fake themeRow gains wideImage: null; mobile fixtures (draw, stats, client) gain wideImageUrl: null.
+- Files: packages/contracts/src/app/theme{,.spec}.ts, apps/api/src/catalog/{types/theme-with-question-count,repositories/catalog.repository,services/catalog.service}.ts, apps/api/src/catalog/_tests/app-content.e2e-spec.ts, apps/api/src/competition/_tests/app-competition.e2e-spec.ts, 3 mobile tests.
+- Next: item 3 (ThemeImageService per slot + admin contracts) is the core abstraction for items 4, 7, 8.

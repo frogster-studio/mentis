@@ -93,7 +93,7 @@ Vocabulary: [apps/admin/CONTEXT.md](apps/admin/CONTEXT.md) (Theme Image, Wide Im
       "Mobile test fixtures gain wideImageUrl; no mobile screen changes",
       "bun run check is green"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "api",
