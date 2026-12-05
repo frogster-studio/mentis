@@ -1,6 +1,7 @@
 "use client";
 
 import { DEFAULT_THEME_IMAGE } from "@mentis/contracts/admin";
+import { THEME_IMAGE_RULE } from "../image-rule";
 import { ImageDropZone } from "./image-drop-zone";
 
 interface ImageFieldProps {
@@ -24,6 +25,7 @@ export const ImageField = ({
 
   return (
     <ImageDropZone
+      rule={THEME_IMAGE_RULE}
       imageUrl={publicBaseUrl ? `${publicBaseUrl}${path}` : null}
       imageAlt="Image actuelle du thème"
       emptyFrameLabel="Chargement de l’image…"

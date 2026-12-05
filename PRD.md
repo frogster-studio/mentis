@@ -147,7 +147,7 @@ Vocabulary: [apps/admin/CONTEXT.md](apps/admin/CONTEXT.md) (Theme Image, Wide Im
       "The Anecdote form passes the Theme Image rule and shows the 750/1024 patron; its tests stay green",
       "bun run check is green"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "admin",

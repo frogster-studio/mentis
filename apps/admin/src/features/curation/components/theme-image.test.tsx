@@ -4,8 +4,9 @@ import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getFromApi, sendToApi } from "@/lib/api/client";
-import { selectedImageError } from "../image-rule";
+import { selectedImageError, WIDE_IMAGE_RULE } from "../image-rule";
 import { lossy } from "../webp-fixtures";
+import { ImageDropZone } from "./image-drop-zone";
 import { ImageField } from "./image-field";
 import { ThemeForm } from "./theme-form";
 
@@ -36,6 +37,8 @@ const current = {
 const text = () => container.textContent ?? "";
 const alert = () => container.querySelector('[role="alert"]')?.textContent;
 const webp = (name: string) => new File([lossy(750, 1024)], name, { type: "image/webp" });
+const wideWebp = (name: string) => new File([lossy(1600, 900)], name, { type: "image/webp" });
+const patron = () => container.querySelector('fieldset > [aria-hidden="true"]');
 const button = (label: string) =>
   Array.from(container.querySelectorAll("button")).find(
     (node) => node.textContent === label,
@@ -225,7 +228,12 @@ describe("theme image field", () => {
     await act(async () => root.render(<FieldHarness />));
     const image = container.querySelector("img") as HTMLImageElement;
     expect(image.classList).toContain("object-contain");
-    expect(image.parentElement?.classList).toContain("aspect-[750/1024]");
+    expect(image.parentElement?.style.aspectRatio).toBe("750 / 1024");
+  });
+  it("shows the 750/1024 patron beside the image", async () => {
+    await act(async () => root.render(<FieldHarness />));
+    expect(container.querySelector("fieldset img")).not.toBeNull();
+    expect(patron()?.textContent).toBe("7501024");
   });
   it("never offers deletion for default.webp", async () => {
     await act(async () =>
@@ -242,6 +250,58 @@ describe("theme image field", () => {
     );
     expect(button("Supprimer l’image")).toBeUndefined();
     expect(text()).toContain("image par défaut");
+  });
+});
+
+describe("image drop zone under the Wide Image rule", () => {
+  function WideZoneHarness({ imageUrl }: { imageUrl: string | null }) {
+    const [file, setFile] = useState<File | null>(null);
+    return (
+      <ImageDropZone
+        rule={WIDE_IMAGE_RULE}
+        imageUrl={imageUrl}
+        imageAlt="Image secondaire"
+        file={file}
+        isBusy={false}
+        onFileChange={(next) => {
+          changed(next);
+          setFile(next);
+        }}
+      />
+    );
+  }
+
+  it("accepts a 1600 × 900 WebP and previews it in a 16:9 frame", async () => {
+    await act(async () => root.render(<WideZoneHarness imageUrl={null} />));
+    const file = wideWebp("wide.webp");
+    await choose(file);
+    expect(changed).toHaveBeenCalledWith(file);
+    const image = container.querySelector("fieldset img") as HTMLImageElement;
+    expect(image.getAttribute("src")).toBe("blob:wide.webp");
+    expect(image.parentElement?.style.aspectRatio).toBe("1600 / 900");
+  });
+  it("refuses a 750 × 1024 WebP with the Wide Image dimensions", async () => {
+    await act(async () => root.render(<WideZoneHarness imageUrl={null} />));
+    await choose(webp("portrait.webp"));
+    expect(alert()).toBe("L’image doit mesurer 1600 × 900 px.");
+    expect(changed).not.toHaveBeenCalled();
+  });
+  it("states the Wide Image rule in its help line", async () => {
+    await act(async () => root.render(<WideZoneHarness imageUrl={null} />));
+    const hint = container.querySelector("button")?.getAttribute("aria-describedby") ?? "";
+    expect(document.getElementById(hint)?.textContent).toBe(
+      "Image WebP · 1600 × 900 px · 400 Ko maximum.",
+    );
+  });
+  it("shows the 1600/900 patron with and without an image", async () => {
+    await act(async () => root.render(<WideZoneHarness imageUrl={null} />));
+    expect(container.querySelector("fieldset img")).toBeNull();
+    expect(patron()?.textContent).toBe("1600900");
+    await act(async () =>
+      root.render(<WideZoneHarness imageUrl="https://images.example/wide.webp" />),
+    );
+    expect(container.querySelector("fieldset img")).not.toBeNull();
+    expect(patron()?.textContent).toBe("1600900");
   });
 });
 

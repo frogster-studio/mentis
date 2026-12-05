@@ -309,8 +309,9 @@ describe("the Anecdote Image", () => {
     await renderWorkspace();
     await click(row("pigeon"));
     expect(frame().className).toContain("border-dashed");
-    expect(frame().className).toContain("aspect-[750/1024]");
+    expect(frame().style.aspectRatio).toBe("750 / 1024");
     expect(frame().textContent).toBe("");
+    expect(container.querySelector('fieldset > [aria-hidden="true"]')?.textContent).toBe("7501024");
     expect(container.textContent).toContain("Image WebP · 750 × 1024 px · 200 Ko maximum.");
     expect(container.querySelector("input[type=file]")?.getAttribute("accept")).toBe(
       ".webp,image/webp",
