@@ -199,7 +199,7 @@ Vocabulary: [apps/admin/CONTEXT.md](apps/admin/CONTEXT.md) (Theme Image, Wide Im
       "No banner, no history section; no new ADR file",
       "bun run check is green"
     ],
-    "passes": false
+    "passes": true
   }
 ]
 ```

@@ -80,3 +80,11 @@
 - HOST CHECK: the cover frame grew 430 → 500px, adding 70px to an already tight cover. By estimate a 3-line anecdote (60–90 chars) may now push the chip/footer; render a long anecdote and eyeball 01.png. If it overflows, take the 70px from the cover's own spacing (margins 44/28, pill 64) or lower the anecdote font steps.
 - Files: .claude/skills/mentis-carousel/{fetch.ts,render.ts,SKILL.md}.
 - Next: item 10 (ADR 0007 rewrite), last item.
+
+## Item 10 — ADR 0007 rewritten in place (done)
+- Same title and sections, forward-only: two images (Theme Image + Wide Image), slot field on the 3 routes (default image), both paths (.webp / -wide.webp), one write per SAVE, authorization bound to slot, 409 on stale expected image of either slot.
+- Wide Image: no default, reset sets null, 400 when none, never gates Published; cleanup rechecks image AND wide_image; one cleanup token per failed deletion, bound to its slot.
+- Consequences: one rule per slot (750×1024/204 800, 1600×900/409 600), Anecdote shares the Theme Image rule, 2 MiB API/bucket cap for both, Theme deletion deletes neither image, /app/themes wideImageUrl. Dropped « No database migration » (this feature needs one).
+- ADR 0010: « the admin image rule it shares with Themes » → « the Theme Image rule » (one phrase, now that there are two rules).
+- Files: docs/adr/0007-theme-image-bytes-never-transit-the-api.md, docs/adr/0010-anecdote-images-transit-the-api-validated-never-transformed.md.
+- All PRD items pass. Host: full bun run check (API suite + knip), migration:generate, item 9 cover-height eyeball.
