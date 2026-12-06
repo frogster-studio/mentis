@@ -116,6 +116,7 @@ const themeRow = (name: string) => ({
   id: name.toLowerCase(),
   name,
   image: `${name.toLowerCase()}.webp`,
+  wideImage: null,
   category: CATEGORY,
 });
 

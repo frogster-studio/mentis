@@ -40,6 +40,10 @@ export class ThemeEntity extends BaseEntity {
   @Column({ type: "varchar", length: 255 })
   image: string;
 
+  // Social carousels only; null when absent, with no default object standing in.
+  @Column({ type: "varchar", length: 255, name: "wide_image", nullable: true })
+  wideImage: string | null;
+
   @Column({ type: "boolean", default: false })
   published: boolean;
 

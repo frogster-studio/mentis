@@ -12,6 +12,7 @@ const appThemeSchema = z.object({
   id: z.string(),
   name: z.string(),
   imageUrl: z.url(),
+  wideImageUrl: z.url().nullable(),
   questionCount: z.number().int().nonnegative(),
   category: appCategorySchema,
 });

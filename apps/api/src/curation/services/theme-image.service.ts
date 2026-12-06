@@ -8,6 +8,7 @@ import {
   adminThemeImageUploadResponseSchema,
   DEFAULT_THEME_IMAGE,
 } from "@mentis/contracts/admin";
+import { ThemeImageSlotEnum } from "@mentis/contracts/enums";
 import {
   BadRequestException,
   ConflictException,
@@ -24,13 +25,28 @@ import { CurationRepository } from "../repositories/curation.repository";
 import { slugify } from "../utils/slugify";
 
 type ImageAuthorization = {
+  slot: ThemeImageSlotEnum;
   id: string;
   slug: string;
-  path: string;
-  previousImage: string;
+  path: string | null;
+  previousImage: string | null;
   previousUpdatedAt?: string;
   expiresAt: number;
 };
+
+const UPLOAD_TOKEN_FIELD = {
+  [ThemeImageSlotEnum.IMAGE]: "imageUploadToken",
+  [ThemeImageSlotEnum.WIDE_IMAGE]: "wideImageUploadToken",
+} as const satisfies Record<ThemeImageSlotEnum, keyof AdminThemeWrite>;
+
+const FILE_SUFFIX = {
+  [ThemeImageSlotEnum.IMAGE]: "",
+  [ThemeImageSlotEnum.WIDE_IMAGE]: "-wide",
+} as const satisfies Record<ThemeImageSlotEnum, string>;
+
+// Before any upload a Theme holds the shared default image and no Wide Image.
+export const initialImageOf = (slot: ThemeImageSlotEnum): string | null =>
+  slot === ThemeImageSlotEnum.IMAGE ? DEFAULT_THEME_IMAGE : null;
 
 @Injectable()
 export class ThemeImageService {
@@ -49,13 +65,15 @@ export class ThemeImageService {
   async createUploadUrl(input: AdminThemeImageUpload): Promise<AdminThemeImageUploadResponse> {
     const stored = input.themeId ? await this.repository.findTheme(input.themeId) : null;
     if (input.themeId && !stored) throw new NotFoundException("Thème introuvable.");
-    const previousImage = stored?.image ?? DEFAULT_THEME_IMAGE;
+    if (input.newThemeId && (await this.repository.findTheme(input.newThemeId)))
+      throw new ConflictException("Ce thème existe déjà. Rechargez la page.");
+    const previousImage = stored ? stored[input.slot] : initialImageOf(input.slot);
     if (previousImage !== input.expectedImage)
       throw new ConflictException("L’image a changé. Rechargez le thème.");
-    const id = stored?.id ?? randomUUID();
+    const id = stored?.id ?? input.newThemeId ?? randomUUID();
     const slug = stored?.slug ?? slugify(input.name);
     if (!slug) throw new BadRequestException("Le nom doit contenir une lettre ou un chiffre.");
-    const path = `${id}/${randomUUID()}/${slug}.webp`;
+    const path = `${id}/${randomUUID()}/${slug}${FILE_SUFFIX[input.slot]}.webp`;
     if (path.length > 255)
       throw new BadRequestException("Le nom du thème est trop long pour son image.");
     const { data, error } = await this.supabase.storage
@@ -67,6 +85,7 @@ export class ThemeImageService {
       path,
       signedUrl: data.signedUrl,
       token: this.sign({
+        slot: input.slot,
         id,
         slug,
         path,
@@ -77,22 +96,43 @@ export class ThemeImageService {
     });
   }
 
+  // Both uploads of a new Theme must name the id it will be born with.
   async authorize(theme: AdminThemeWrite, stored?: ThemeEntity): Promise<string | undefined> {
-    if (theme.image === DEFAULT_THEME_IMAGE || theme.image === stored?.image) return undefined;
-    const authorization = this.read(theme.imageUploadToken ?? "");
+    const ids = new Set<string>();
+    for (const slot of Object.values(ThemeImageSlotEnum)) {
+      const id = await this.authorizeSlot(slot, theme, stored);
+      if (id) ids.add(id);
+    }
+    if (ids.size > 1)
+      throw new ConflictException(
+        "Ces imports ne visent pas le même thème. Sélectionnez à nouveau les images.",
+      );
+    return [...ids][0];
+  }
+
+  private async authorizeSlot(
+    slot: ThemeImageSlotEnum,
+    theme: AdminThemeWrite,
+    stored?: ThemeEntity,
+  ): Promise<string | undefined> {
+    const image = theme[slot];
+    if (image === null || image === initialImageOf(slot) || image === stored?.[slot])
+      return undefined;
+    const authorization = this.read(theme[UPLOAD_TOKEN_FIELD[slot]] ?? "");
     if (
-      authorization.path !== theme.image ||
+      authorization.slot !== slot ||
+      authorization.path !== image ||
       authorization.expiresAt < Date.now() ||
       (stored
         ? authorization.id !== stored.id ||
           authorization.slug !== stored.slug ||
-          authorization.previousImage !== stored.image ||
+          authorization.previousImage !== stored[slot] ||
           authorization.previousUpdatedAt !== stored.updatedAt?.toISOString()
         : authorization.slug !== slugify(theme.name) ||
-          authorization.previousImage !== DEFAULT_THEME_IMAGE)
+          authorization.previousImage !== initialImageOf(slot))
     )
       throw new ConflictException("Cet import n’est plus valide. Sélectionnez à nouveau l’image.");
-    const { data, error } = await this.supabase.storage.from(THEME_IMAGES_BUCKET).info(theme.image);
+    const { data, error } = await this.supabase.storage.from(THEME_IMAGES_BUCKET).info(image);
     if (error || !data) {
       throw new BadRequestException(
         "Impossible de vérifier l’image importée. Réessayez l’enregistrement.",
@@ -107,12 +147,30 @@ export class ThemeImageService {
     return authorization.id;
   }
 
-  async cleanupAfterSave(stored: ThemeEntity, previousImage: string): Promise<string | undefined> {
-    if (previousImage === stored.image || this.isDefault(previousImage)) return undefined;
+  async cleanupReplacedImages(
+    updated: ThemeEntity,
+    stored: ThemeEntity,
+  ): Promise<string[] | undefined> {
+    const tokens: string[] = [];
+    for (const slot of Object.values(ThemeImageSlotEnum)) {
+      const token = await this.cleanupAfterSave(slot, updated, stored[slot]);
+      if (token) tokens.push(token);
+    }
+    return tokens.length > 0 ? tokens : undefined;
+  }
+
+  async cleanupAfterSave(
+    slot: ThemeImageSlotEnum,
+    stored: ThemeEntity,
+    previousImage: string | null,
+  ): Promise<string | undefined> {
+    if (previousImage === null || previousImage === stored[slot] || this.isDefault(previousImage))
+      return undefined;
     const token = this.sign({
+      slot,
       id: stored.id,
       slug: stored.slug,
-      path: stored.image,
+      path: stored[slot],
       previousImage,
       expiresAt: 0,
     });
@@ -126,9 +184,10 @@ export class ThemeImageService {
 
   async cleanup(token: string): Promise<void> {
     const { previousImage } = this.read(token);
+    if (previousImage === null) throw new BadRequestException("Aucune ancienne image à supprimer.");
     if (this.isDefault(previousImage))
       throw new BadRequestException("L’image par défaut ne peut pas être supprimée.");
-    if (await this.repository.isImageReferenced({ image: previousImage })) {
+    if (await this.repository.isImageReferenced(previousImage)) {
       throw new ConflictException("Cette image est encore utilisée par un thème.");
     }
     const { error } = await this.supabase.storage.from(THEME_IMAGES_BUCKET).remove([previousImage]);

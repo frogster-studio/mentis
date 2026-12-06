@@ -15,6 +15,7 @@ type Spec = {
   theme: {
     name: string;
     imageUrl: string;
+    wideImageUrl: string;
     questionCount: number;
     category: { name: string; color: string; secondaryColor: string };
   };
@@ -65,13 +66,19 @@ const sizeFor = (text: string, steps: [number, number][], fallback: number) =>
 const dataUri = (bytes: ArrayBuffer | Buffer, mime: string) =>
   `data:${mime};base64,${Buffer.from(bytes).toString("base64")}`;
 
-const themeImage = await fetch(spec.theme.imageUrl).then(async (response) => {
-  if (!response.ok) throw new Error(`Theme image answered ${response.status}`);
-  return dataUri(
-    await response.arrayBuffer(),
-    response.headers.get("content-type") ?? "image/webp",
-  );
-});
+const download = (url: string) =>
+  fetch(url).then(async (response) => {
+    if (!response.ok) throw new Error(`${url} answered ${response.status}`);
+    return dataUri(
+      await response.arrayBuffer(),
+      response.headers.get("content-type") ?? "image/webp",
+    );
+  });
+
+const [themeImage, wideImage] = await Promise.all([
+  download(spec.theme.imageUrl),
+  download(spec.theme.wideImageUrl),
+]);
 const icon = dataUri(readFileSync(ICON), "image/png");
 const mark = dataUri(
   Buffer.from(readFileSync(MARK, "utf8").replace(/fill="url\([^)]*\)"/g, 'fill="#250313"')),
@@ -144,8 +151,9 @@ const frame = (body: string) => `
   <div class="bottom"><span>${escapeHtml(spec.handle)}</span><img class="mark" src="${mark}"></div>
 </section>`;
 
+// The ring sits outside the 888 × 500 frame, so the 16:9 Wide Image fills it uncropped.
 const cover = frame(`
-  <img src="${themeImage}" style="width:100%;height:430px;object-fit:cover;border-radius:40px;border:6px solid ${accent};">
+  <img src="${wideImage}" style="width:888px;height:500px;border-radius:40px;box-shadow:0 0 0 6px ${accent};">
   <p class="title muted" style="font-size:44px;margin-top:44px;text-align:center;letter-spacing:-1px;">Tu savais que…</p>
   <h1 class="title" style="font-size:${sizeFor(
     spec.cover.anecdote,

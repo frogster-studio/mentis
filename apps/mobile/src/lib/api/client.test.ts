@@ -138,6 +138,7 @@ describe("contract parsing", () => {
         id: "histoire",
         name: "Histoire",
         imageUrl: "https://cdn.example.com/histoire.webp",
+        wideImageUrl: null,
         questionCount: 12,
         category: {
           id: "culture",

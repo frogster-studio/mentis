@@ -1,6 +1,4 @@
-const IMAGE_WIDTH = 750;
-const IMAGE_HEIGHT = 1024;
-const MAX_IMAGE_BYTES = 204_800;
+const BYTES_PER_KILOBYTE = 1024;
 const WEBP_HEADER_BYTES = 30;
 const CHUNK_DATA_OFFSET = 20;
 const VP8L_SIGNATURE = 0x2f;
@@ -9,10 +7,17 @@ const FOURTEEN_BITS = 0x3fff;
 
 const FORMAT_ERROR = "L’image doit être un fichier WebP.";
 const ANIMATED_ERROR = "L’image ne doit pas être animée.";
-const DIMENSIONS_ERROR = `L’image doit mesurer ${IMAGE_WIDTH} × ${IMAGE_HEIGHT} px.`;
-const SIZE_ERROR = "L’image dépasse 200 Ko.";
 const UNREADABLE_ERROR = "Impossible de lire cette image. Choisissez un autre fichier.";
 const SEVERAL_IMAGES_ERROR = "Choisissez une seule image à la fois.";
+
+export interface ImageRule {
+  width: number;
+  height: number;
+  maxKilobytes: number;
+}
+
+export const THEME_IMAGE_RULE: ImageRule = { width: 750, height: 1024, maxKilobytes: 200 };
+export const WIDE_IMAGE_RULE: ImageRule = { width: 1600, height: 900, maxKilobytes: 400 };
 
 interface WebpHeader {
   width: number;
@@ -74,18 +79,28 @@ const readWebpHeader = (bytes: Uint8Array): WebpHeader | null => {
   }
 };
 
-export function imageRuleError({ name, type, size, header }: ImageCandidate): string | null {
+export function imageRuleError(
+  { name, type, size, header }: ImageCandidate,
+  rule: ImageRule,
+): string | null {
   const isDeclaredWebp = name.toLowerCase().endsWith(".webp") && ["", "image/webp"].includes(type);
   if (!isDeclaredWebp || !hasWebpSignature(header)) return FORMAT_ERROR;
   const webp = readWebpHeader(header);
   if (webp === null) return UNREADABLE_ERROR;
   if (webp.animated) return ANIMATED_ERROR;
-  if (webp.width !== IMAGE_WIDTH || webp.height !== IMAGE_HEIGHT) return DIMENSIONS_ERROR;
-  if (size > MAX_IMAGE_BYTES) return SIZE_ERROR;
+  if (webp.width !== rule.width || webp.height !== rule.height) {
+    return `L’image doit mesurer ${rule.width} × ${rule.height} px.`;
+  }
+  if (size > rule.maxKilobytes * BYTES_PER_KILOBYTE) {
+    return `L’image dépasse ${rule.maxKilobytes} Ko.`;
+  }
   return null;
 }
 
-export async function selectedImageError(files: readonly File[]): Promise<string | null> {
+export async function selectedImageError(
+  files: readonly File[],
+  rule: ImageRule,
+): Promise<string | null> {
   if (files.length !== 1) return SEVERAL_IMAGES_ERROR;
   const [file] = files;
   let header: Uint8Array;
@@ -94,5 +109,5 @@ export async function selectedImageError(files: readonly File[]): Promise<string
   } catch {
     return UNREADABLE_ERROR;
   }
-  return imageRuleError({ name: file.name, type: file.type, size: file.size, header });
+  return imageRuleError({ name: file.name, type: file.type, size: file.size, header }, rule);
 }

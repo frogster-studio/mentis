@@ -1,6 +1,7 @@
 "use client";
 
-import { type AdminThemeResponse, DEFAULT_THEME_IMAGE } from "@mentis/contracts/admin";
+import type { AdminThemeResponse } from "@mentis/contracts/admin";
+import { ThemeImageSlotEnum } from "@mentis/contracts/enums";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
 import {
@@ -22,7 +23,7 @@ import {
   toThemeForm,
 } from "../theme-form";
 import { pendingImageCleanup, storeImageCleanup } from "../theme-image-cleanup";
-import { cleanupThemeImage } from "../theme-image-upload";
+import { cleanupThemeImage, type ThemeImageFiles } from "../theme-image-upload";
 import type { Category, Theme } from "../types";
 import { Badge } from "./badge";
 import { CONTROL } from "./control";
@@ -32,6 +33,19 @@ import { ImageField } from "./image-field";
 import { StagingSwitch } from "./staging-switch";
 import { ThemeImageResetDialog } from "./theme-image-reset-dialog";
 import { TonalButton } from "./tonal-button";
+
+const IMAGE_FIELD_LABEL = {
+  [ThemeImageSlotEnum.IMAGE]: { label: "Image principale", hint: "visible sur l’application" },
+  [ThemeImageSlotEnum.WIDE_IMAGE]: {
+    label: "Image secondaire",
+    hint: "utile pour les réseaux sociaux",
+  },
+};
+
+const RESET_FEEDBACK = {
+  [ThemeImageSlotEnum.IMAGE]: "L’image par défaut est maintenant associée au thème.",
+  [ThemeImageSlotEnum.WIDE_IMAGE]: "Le thème n’a plus d’image secondaire.",
+};
 
 interface ThemeFormProps {
   theme?: Theme;
@@ -57,8 +71,8 @@ export const ThemeForm = ({
   const [form, setForm] = useState(initialForm);
   const [saved, setSaved] = useState(initialForm);
   const [isConsequenceShown, setIsConsequenceShown] = useState(false);
-  const [file, setFile] = useState<File | null>(null);
-  const [isResetShown, setIsResetShown] = useState(false);
+  const [files, setFiles] = useState<ThemeImageFiles>({});
+  const [resetSlot, setResetSlot] = useState<ThemeImageSlotEnum | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [cleanupTokens, setCleanupTokens] = useState<string[]>([]);
   const [isCleaning, setIsCleaning] = useState(false);
@@ -69,7 +83,7 @@ export const ThemeForm = ({
   const stage = useStageTheme();
   const remove = useDeleteTheme();
 
-  const isDirty = file !== null || isThemeFormDirty(form, saved);
+  const isDirty = Object.values(files).some(Boolean) || isThemeFormDirty(form, saved);
   const payload = themePayloadOf(form);
   const deleteBlocker = theme === undefined ? null : themeDeleteBlocker(theme.published);
   // Unpublishing is never gated: only the way up asks the Theme to hold enough Ready Questions.
@@ -83,12 +97,15 @@ export const ThemeForm = ({
 
   const edit = (patch: Partial<ThemeFormState>) => setForm((current) => ({ ...current, ...patch }));
 
+  const pickFile = (slot: ThemeImageSlotEnum, file: File | null) =>
+    setFiles((current) => ({ ...current, [slot]: file ?? undefined }));
+
   const rememberCleanup = (stored: AdminThemeResponse) => {
     const tokens = [
       ...new Set([
         ...pendingImageCleanup(stored.id),
         ...cleanupTokens,
-        ...(stored.cleanupToken ? [stored.cleanupToken] : []),
+        ...(stored.cleanupTokens ?? []),
       ]),
     ];
     setCleanupTokens(tokens);
@@ -107,12 +124,12 @@ export const ThemeForm = ({
     try {
       const stored = await save.mutateAsync({
         id: theme?.id,
-        theme: { ...payload, expectedImage: saved.image },
-        file: file ?? undefined,
+        theme: { ...payload, expectedImage: saved.image, expectedWideImage: saved.wideImage },
+        files,
       });
       setForm(toThemeForm(stored));
       setSaved(toThemeForm(stored));
-      setFile(null);
+      setFiles({});
       rememberCleanup(stored);
       setFeedback("Thème enregistré.");
       onSaved(stored);
@@ -125,19 +142,21 @@ export const ThemeForm = ({
     }
   };
 
-  const resetImage = async () => {
-    if (!theme || file || inFlight.current || isBusy) return;
+  const resetImage = async (slot: ThemeImageSlotEnum) => {
+    const expectedImage = saved[slot];
+    if (!theme || expectedImage === null || files[slot] || inFlight.current || isBusy) return;
     inFlight.current = true;
     setFeedback(null);
     try {
-      const stored = await reset.mutateAsync({ id: theme.id, expectedImage: saved.image });
-      setForm((current) => ({ ...current, image: stored.image }));
-      setSaved((current) => ({ ...current, image: stored.image }));
+      const stored = await reset.mutateAsync({ id: theme.id, slot, expectedImage });
+      const storedImages = { image: stored.image, wideImage: stored.wideImage };
+      setForm((current) => ({ ...current, ...storedImages }));
+      setSaved((current) => ({ ...current, ...storedImages }));
       rememberCleanup(stored);
-      setFeedback("L’image par défaut est maintenant associée au thème.");
-      setIsResetShown(false);
+      setFeedback(RESET_FEEDBACK[slot]);
+      setResetSlot(null);
     } catch {
-      setIsResetShown(false);
+      setResetSlot(null);
     } finally {
       inFlight.current = false;
     }
@@ -227,16 +246,19 @@ export const ThemeForm = ({
         </select>
       </Field>
 
-      <Field label="Image">
-        <ImageField
-          path={form.image}
-          publicBaseUrl={imageConfig.data?.publicBaseUrl}
-          file={file}
-          isBusy={isBusy}
-          onFileChange={setFile}
-          onReset={theme && imageConfig.data ? () => setIsResetShown(true) : undefined}
-        />
-      </Field>
+      {Object.values(ThemeImageSlotEnum).map((slot) => (
+        <Field key={slot} {...IMAGE_FIELD_LABEL[slot]}>
+          <ImageField
+            slot={slot}
+            path={form[slot]}
+            publicBaseUrl={imageConfig.data?.publicBaseUrl}
+            file={files[slot] ?? null}
+            isBusy={isBusy}
+            onFileChange={(file) => pickFile(slot, file)}
+            onReset={theme && imageConfig.data ? () => setResetSlot(slot) : undefined}
+          />
+        </Field>
+      ))}
 
       {theme ? (
         <>
@@ -282,12 +304,13 @@ export const ThemeForm = ({
           </button>
         </div>
       ) : null}
-      {isResetShown && imageConfig.data ? (
+      {resetSlot && imageConfig.data ? (
         <ThemeImageResetDialog
-          defaultUrl={`${imageConfig.data.publicBaseUrl}${DEFAULT_THEME_IMAGE}`}
+          slot={resetSlot}
+          publicBaseUrl={imageConfig.data.publicBaseUrl}
           isBusy={reset.isPending}
-          onDismiss={() => setIsResetShown(false)}
-          onConfirm={() => void resetImage()}
+          onDismiss={() => setResetSlot(null)}
+          onConfirm={() => void resetImage(resetSlot)}
         />
       ) : null}
       <div className="flex items-center gap-3">

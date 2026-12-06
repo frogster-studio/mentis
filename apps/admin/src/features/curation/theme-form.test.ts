@@ -16,6 +16,7 @@ const theme = {
   name: "Les Simpson",
   categoryId: CATEGORY_ID,
   image: "les-simpson.webp",
+  wideImage: null,
   published: false,
   questionCount: 24,
   readyQuestionCount: 20,
@@ -27,6 +28,7 @@ describe("blankThemeForm", () => {
       name: "",
       categoryId: CATEGORY_ID,
       image: "default.webp",
+      wideImage: null,
     });
   });
 
@@ -41,6 +43,7 @@ describe("toThemeForm", () => {
       name: "Les Simpson",
       categoryId: CATEGORY_ID,
       image: "les-simpson.webp",
+      wideImage: null,
     });
   });
 });
@@ -48,8 +51,18 @@ describe("toThemeForm", () => {
 describe("themePayloadOf", () => {
   it("sends the trimmed Theme once name, Category and image are there", () => {
     expect(
-      themePayloadOf({ name: "  Les Simpson  ", categoryId: CATEGORY_ID, image: "a.webp" }),
-    ).toEqual({ name: "Les Simpson", categoryId: CATEGORY_ID, image: "a.webp" });
+      themePayloadOf({
+        name: "  Les Simpson  ",
+        categoryId: CATEGORY_ID,
+        image: "a.webp",
+        wideImage: "a-wide.webp",
+      }),
+    ).toEqual({
+      name: "Les Simpson",
+      categoryId: CATEGORY_ID,
+      image: "a.webp",
+      wideImage: "a-wide.webp",
+    });
   });
 
   it("refuses a blank form", () => {

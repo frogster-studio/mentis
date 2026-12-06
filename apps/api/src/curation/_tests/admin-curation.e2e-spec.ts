@@ -84,6 +84,7 @@ const theme = (
     name,
     categoryId,
     image: `${id}.webp`,
+    wideImage: null,
     published,
     createdAt: new Date(createdAt),
   });
@@ -174,8 +175,8 @@ const fakeCurationRepository = {
   async findTheme(id) {
     return liveThemes.find((row) => row.id === id) ?? null;
   },
-  async isImageReferenced({ image }) {
-    return liveThemes.some((row) => row.image === image);
+  async isImageReferenced(path) {
+    return liveThemes.some((row) => row.image === path || row.wideImage === path);
   },
   async createTheme(authored) {
     if (liveThemes.some((row) => row.slug === authored.slug)) {
@@ -187,7 +188,7 @@ const fakeCurationRepository = {
       });
     }
     const created = Object.assign(new ThemeEntity(), authored, {
-      id: AUTHORED_THEME,
+      id: authored.id ?? AUTHORED_THEME,
       createdAt: new Date("2026-08-24T10:00:00.000Z"),
     });
     liveThemes.push(created);
@@ -292,12 +293,19 @@ const fakeCurationRepository = {
 >;
 
 let signedUploads: { bucket: string; path: string }[] = [];
+let removedPaths: string[] = [];
+let isStorageRemovalDown = false;
 
-// Stands in for Supabase Storage: signing is the only step of an upload the API takes part in.
+// Stands in for Supabase Storage: the API signs uploads, checks their metadata and deletes replaced images.
 const stubSupabase = {
   storage: {
     from: (bucket: string) => ({
-      remove: async () => ({ error: null }),
+      info: async () => ({ data: { contentType: "image/webp", size: 1024 }, error: null }),
+      remove: async (paths: string[]) => {
+        if (isStorageRemovalDown) return { error: new Error("Storage offline") };
+        removedPaths.push(...paths);
+        return { error: null };
+      },
       createSignedUploadUrl: (path: string) => {
         signedUploads.push({ bucket, path });
         return Promise.resolve({
@@ -332,6 +340,15 @@ const AUTHORED_THEME_WRITE = {
   name: "Kaamelott",
   categoryId: TELEVISION,
   image: "default.webp",
+};
+
+const SIMPSON_WIDE_IMAGE = `${SIMPSON}/0d9f0d3a-0000-4000-8000-000000000002/les-simpson-wide.webp`;
+
+const SIMPSON_WRITE = {
+  name: "Les Simpson",
+  categoryId: TELEVISION,
+  image: `${SIMPSON}.webp`,
+  wideImage: SIMPSON_WIDE_IMAGE,
 };
 
 const STORED_ANECDOTE = "Le **Piton de la Fournaise** entre en éruption __presque chaque année__.";
@@ -426,6 +443,8 @@ describe("admin curation routes e2e", () => {
     liveQuestions = [...storedQuestions];
     liveAnecdotes = [...storedAnecdotes];
     signedUploads = [];
+    removedPaths = [];
+    isStorageRemovalDown = false;
   });
 
   beforeAll(async () => {
@@ -531,6 +550,7 @@ describe("admin curation routes e2e", () => {
         name: "Brouillon",
         categoryId: HISTOIRE,
         image: `${BROUILLON}.webp`,
+        wideImage: null,
         published: false,
         questionCount: 1,
         readyQuestionCount: 0,
@@ -540,6 +560,7 @@ describe("admin curation routes e2e", () => {
         name: "Les Simpson",
         categoryId: TELEVISION,
         image: `${SIMPSON}.webp`,
+        wideImage: null,
         published: true,
         questionCount: 3,
         readyQuestionCount: 2,
@@ -874,6 +895,7 @@ describe("admin curation routes e2e", () => {
       name: "Kaamelott",
       categoryId: TELEVISION,
       image: "default.webp",
+      wideImage: null,
       published: false,
     });
     const listed = await (await asEditor("/admin/themes")).json();
@@ -882,6 +904,7 @@ describe("admin curation routes e2e", () => {
       name: "Kaamelott",
       categoryId: TELEVISION,
       image: "default.webp",
+      wideImage: null,
       published: false,
       questionCount: 0,
       readyQuestionCount: 0,
@@ -933,6 +956,7 @@ describe("admin curation routes e2e", () => {
       name: "Kaamelott",
       categoryId: MUSIQUE,
       image: "default.webp",
+      wideImage: null,
       published: true,
     });
   });
@@ -1017,6 +1041,7 @@ describe("admin curation routes e2e", () => {
       name: "Brouillon",
       categoryId: HISTOIRE,
       image: `${BROUILLON}.webp`,
+      wideImage: null,
       published: true,
     });
   });
@@ -1086,6 +1111,185 @@ describe("admin curation routes e2e", () => {
     const second = await (await write(WRITE_ROUTES[11], editorToken)).json();
 
     expect(second.path).not.toBe(first.path);
+  });
+
+  describe("the Wide Image", () => {
+    const signUpload = async (body: Record<string, unknown>) => {
+      const response = await write(
+        { method: "POST", path: "/admin/themes/image-upload-url", body },
+        editorToken,
+      );
+      expect(response.status).toBe(200);
+      return (await response.json()) as { path: string; token: string };
+    };
+
+    const signSimpsonWideImage = () =>
+      signUpload({
+        slot: "wideImage",
+        themeId: SIMPSON,
+        name: "Les Simpson",
+        expectedImage: SIMPSON_WIDE_IMAGE,
+      });
+
+    const resetSimpson = (body: Record<string, unknown>) =>
+      write({ method: "POST", path: `/admin/themes/${SIMPSON}/image/reset`, body }, editorToken);
+
+    beforeEach(() => {
+      liveThemes = liveThemes.map((row) =>
+        row.id === SIMPSON
+          ? Object.assign(new ThemeEntity(), row, { wideImage: SIMPSON_WIDE_IMAGE })
+          : row,
+      );
+    });
+
+    it("POST /admin/themes with both upload tokens stores both paths in one write", async () => {
+      const image = await signUpload({ name: "Kaamelott", expectedImage: "default.webp" });
+      const newThemeId = image.path.split("/")[0];
+      const wideImage = await signUpload({
+        slot: "wideImage",
+        newThemeId,
+        name: "Kaamelott",
+        expectedImage: null,
+      });
+
+      const response = await write(
+        {
+          method: "POST",
+          path: "/admin/themes",
+          body: {
+            ...AUTHORED_THEME_WRITE,
+            image: image.path,
+            imageUploadToken: image.token,
+            wideImage: wideImage.path,
+            wideImageUploadToken: wideImage.token,
+          },
+        },
+        editorToken,
+      );
+
+      expect(response.status).toBe(201);
+      expect(await response.json()).toMatchObject({
+        id: newThemeId,
+        image: image.path,
+        wideImage: wideImage.path,
+      });
+      expect(wideImage.path).toMatch(
+        new RegExp(`^${newThemeId}/[0-9a-f-]{36}/kaamelott-wide\\.webp$`),
+      );
+    });
+
+    it("PATCH /admin/themes/:id replacing the Wide Image stores it and deletes the previous one", async () => {
+      const upload = await signSimpsonWideImage();
+
+      const response = await write(
+        {
+          method: "PATCH",
+          path: `/admin/themes/${SIMPSON}`,
+          body: {
+            ...SIMPSON_WRITE,
+            expectedWideImage: SIMPSON_WIDE_IMAGE,
+            wideImage: upload.path,
+            wideImageUploadToken: upload.token,
+          },
+        },
+        editorToken,
+      );
+
+      expect(response.status).toBe(200);
+      const updated = await response.json();
+      expect(updated).toMatchObject({ image: `${SIMPSON}.webp`, wideImage: upload.path });
+      expect(updated.cleanupTokens).toBeUndefined();
+      expect(removedPaths).toEqual([SIMPSON_WIDE_IMAGE]);
+    });
+
+    it("PATCH /admin/themes/:id replacing both images returns a cleanup token per failed deletion", async () => {
+      const image = await signUpload({
+        themeId: SIMPSON,
+        name: "Les Simpson",
+        expectedImage: `${SIMPSON}.webp`,
+      });
+      const wideImage = await signSimpsonWideImage();
+      isStorageRemovalDown = true;
+
+      const response = await write(
+        {
+          method: "PATCH",
+          path: `/admin/themes/${SIMPSON}`,
+          body: {
+            ...SIMPSON_WRITE,
+            image: image.path,
+            imageUploadToken: image.token,
+            wideImage: wideImage.path,
+            wideImageUploadToken: wideImage.token,
+          },
+        },
+        editorToken,
+      );
+
+      expect(response.status).toBe(200);
+      const updated = await response.json();
+      expect(updated).toMatchObject({ image: image.path, wideImage: wideImage.path });
+      expect(updated.cleanupTokens).toHaveLength(2);
+      isStorageRemovalDown = false;
+      for (const token of updated.cleanupTokens) {
+        const cleaned = await write(
+          { method: "POST", path: "/admin/themes/image-cleanup", body: { token } },
+          editorToken,
+        );
+        expect(cleaned.status).toBe(200);
+      }
+      expect(removedPaths).toEqual([`${SIMPSON}.webp`, SIMPSON_WIDE_IMAGE]);
+    });
+
+    it("PATCH /admin/themes/:id with a stale expectedWideImage → 409 CONFLICT", async () => {
+      const response = await write(
+        {
+          method: "PATCH",
+          path: `/admin/themes/${SIMPSON}`,
+          body: { ...SIMPSON_WRITE, expectedWideImage: null },
+        },
+        editorToken,
+      );
+
+      expect(response.status).toBe(409);
+      expect(errorResponseSchema.parse(await response.json()).code).toBe("CONFLICT");
+    });
+
+    it("POST /admin/themes/:id/image/reset with slot wideImage leaves no Wide Image", async () => {
+      const response = await resetSimpson({
+        slot: "wideImage",
+        expectedImage: SIMPSON_WIDE_IMAGE,
+      });
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ image: `${SIMPSON}.webp`, wideImage: null });
+      expect(removedPaths).toEqual([SIMPSON_WIDE_IMAGE]);
+    });
+
+    it("POST /admin/themes/:id/image/reset with slot wideImage on a Theme without one → 400", async () => {
+      const response = await write(
+        {
+          method: "POST",
+          path: `/admin/themes/${BROUILLON}/image/reset`,
+          body: { slot: "wideImage", expectedImage: SIMPSON_WIDE_IMAGE },
+        },
+        editorToken,
+      );
+
+      expect(response.status).toBe(400);
+      expect(removedPaths).toEqual([]);
+    });
+
+    it("POST /admin/themes/:id/image/reset without slot puts the default image back", async () => {
+      const response = await resetSimpson({ expectedImage: `${SIMPSON}.webp` });
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        image: "default.webp",
+        wideImage: SIMPSON_WIDE_IMAGE,
+      });
+      expect(removedPaths).toEqual([`${SIMPSON}.webp`]);
+    });
   });
 
   it("GET /admin/anecdotes serves every Anecdote, newest first, its image as a public URL", async () => {
