@@ -1,7 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
-import { StyleSheet, Text, View } from "react-native";
-import { Button } from "@/components/ui/button";
-import { QuietButton } from "@/components/ui/quiet-button";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { NewButton } from "@/components/ui/new-button";
 import { Sheet } from "@/components/ui/sheet";
 import { useAuthStore } from "@/features/account/auth-store";
 import {
@@ -17,7 +16,7 @@ import { shouldOfferTransfer } from "@/features/quiz/stats-transfer";
 import { useTransferStore } from "@/features/quiz/transfer-store";
 import { transferDeviceStats } from "@/features/quiz/transfer-sync";
 import { TEXT } from "@/theme/text";
-import { COLORS, SPACE } from "@/theme/tokens";
+import { COLORS, CONTROL_HEIGHT, PRESSED, SPACE } from "@/theme/tokens";
 
 export const TransferPrompt = () => {
   const playerId = useAuthStore((state) => state.session?.user.id);
@@ -57,15 +56,25 @@ export const TransferPrompt = () => {
     >
       {transfer.isError ? <Text style={styles.error}>{TRANSFER_ERROR}</Text> : null}
       <View style={styles.actions}>
-        <Button label={TRANSFER_ACCEPT_LABEL} onPress={onAccept} pending={transfer.isPending} />
-        <QuietButton
+        <NewButton
+          onPress={onAccept}
           layout="block"
-          label={TRANSFER_DECLINE_LABEL}
+          shape="full"
+          tone="gradient-primary"
+          disabled={false}
+          pending={transfer.isPending}
           icon={null}
+          label={TRANSFER_ACCEPT_LABEL}
           accessibilityLabel={null}
+        />
+        <Pressable
           onPress={onDecline}
           disabled={transfer.isPending}
-        />
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.decline, pressed && styles.pressed]}
+        >
+          <Text style={styles.declineLabel}>{TRANSFER_DECLINE_LABEL}</Text>
+        </Pressable>
       </View>
     </Sheet>
   );
@@ -78,7 +87,16 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   actions: {
-    gap: SPACE.md,
     marginTop: SPACE.lg,
   },
+  decline: {
+    height: CONTROL_HEIGHT,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  declineLabel: {
+    ...TEXT.label,
+    color: COLORS.ink,
+  },
+  pressed: PRESSED,
 });
