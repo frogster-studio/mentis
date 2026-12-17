@@ -311,7 +311,7 @@ describe("the Anecdote Image", () => {
     expect(frame().className).toContain("border-dashed");
     expect(frame().style.aspectRatio).toBe("750 / 1024");
     expect(frame().textContent).toBe("");
-    expect(container.querySelector('fieldset > [aria-hidden="true"]')?.textContent).toBe("7501024");
+    expect(container.querySelector('fieldset [aria-hidden="true"]')?.textContent).toBe("7501024");
     expect(container.textContent).toContain("Image WebP · 750 × 1024 px · 200 Ko maximum.");
     expect(container.querySelector("input[type=file]")?.getAttribute("accept")).toBe(
       ".webp,image/webp",
@@ -325,6 +325,9 @@ describe("the Anecdote Image", () => {
     const image = container.querySelector("fieldset img") as HTMLImageElement;
     expect(image.getAttribute("src")).toBe(IMAGE_URL);
     expect(image.classList).toContain("object-contain");
+    expect(container.querySelector("fieldset a")?.getAttribute("href")).toBe(
+      `${IMAGE_URL}?download=one.webp`,
+    );
   });
 
   it("refuses a file that breaks the shared rule and stays clean", async () => {

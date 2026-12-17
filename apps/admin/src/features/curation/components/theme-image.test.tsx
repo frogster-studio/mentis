@@ -42,7 +42,11 @@ const webp = (name: string) => new File([lossy(750, 1024)], name, { type: "image
 const wideWebp = (name: string) => new File([lossy(1600, 900)], name, { type: "image/webp" });
 const zone = (index: number) =>
   container.querySelectorAll("fieldset")[index].parentElement as HTMLElement;
-const patron = () => container.querySelector('fieldset > [aria-hidden="true"]');
+const patron = () => container.querySelector('fieldset [aria-hidden="true"]');
+const download = (within: ParentNode = container) =>
+  Array.from(within.querySelectorAll("a")).find(
+    (node) => node.textContent === "Télécharger l’image",
+  );
 const button = (label: string, within: ParentNode = container) =>
   Array.from(within.querySelectorAll("button")).find(
     (node) => node.textContent === label,
@@ -239,6 +243,12 @@ describe("theme image field", () => {
     await act(async () => root.render(<FieldHarness />));
     expect(container.querySelector("fieldset img")).not.toBeNull();
     expect(patron()?.textContent).toBe("7501024");
+  });
+  it("downloads the stored image under its own filename", async () => {
+    await act(async () => root.render(<FieldHarness />));
+    expect(download()?.getAttribute("href")).toBe(
+      "https://images.example/old.webp?download=old.webp",
+    );
   });
   it("never offers deletion for default.webp", async () => {
     await act(async () =>
@@ -457,6 +467,7 @@ describe("the Wide Image zone", () => {
     expect(zone(1).textContent).toContain("Aucune image secondaire");
     expect(zone(1).querySelector("img")).toBeNull();
     expect(button("Supprimer l’image", zone(1))).toBeUndefined();
+    expect(download(zone(1))).toBeUndefined();
   });
   it("shows the stored Wide Image in a 16:9 frame", async () => {
     await renderForm(withWideImage);

@@ -99,7 +99,7 @@ export const ImageDropZone = ({
           setIsDragging(false);
           void pick(Array.from(event.dataTransfer.files));
         }}
-        className={`relative rounded-lg border border-dashed p-4 transition-colors focus-within:border-sky-500 focus-within:bg-sky-50 ${isDragging ? "border-sky-500 bg-sky-50" : "border-zinc-300 bg-zinc-50 hover:border-sky-400 hover:bg-sky-50"}`}
+        className={`relative grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 rounded-lg border border-dashed p-4 transition-colors focus-within:border-sky-500 focus-within:bg-sky-50 ${isDragging ? "border-sky-500 bg-sky-50" : "border-zinc-300 bg-zinc-50 hover:border-sky-400 hover:bg-sky-50"}`}
       >
         <button
           type="button"
@@ -131,17 +131,41 @@ export const ImageDropZone = ({
             {isDragging ? "Déposez votre image ici" : "Glissez une image ou choisissez un fichier"}
           </span>
         </button>
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute top-3 right-3 grid grid-cols-[auto_auto] items-center gap-1 text-xs text-zinc-400"
-        >
-          <span className="text-center">{rule.width}</span>
+        <div className="flex flex-col items-center gap-2">
           <span
-            className="row-start-2 border border-zinc-400"
-            style={frameOf(rule, PATRON_LONG_SIDE_REM)}
-          />
-          <span className="row-start-2">{rule.height}</span>
-        </span>
+            aria-hidden="true"
+            className="pointer-events-none grid grid-cols-[auto_auto] items-center gap-1 text-xs text-zinc-400"
+          >
+            <span className="text-center">{rule.width}</span>
+            <span
+              className="row-start-2 border border-zinc-400"
+              style={frameOf(rule, PATRON_LONG_SIDE_REM)}
+            />
+            <span className="row-start-2">{rule.height}</span>
+          </span>
+          {imageUrl ? (
+            <a
+              href={`${imageUrl}?download=${encodeURIComponent(imageUrl.split("/").at(-1) ?? "")}`}
+              download
+              title="Télécharger l’image"
+              className="flex size-6 items-center justify-center rounded-lg text-sky-700 transition-colors hover:bg-sky-100"
+            >
+              <svg
+                viewBox="0 0 16 16"
+                aria-hidden="true"
+                className="size-4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10" />
+              </svg>
+              <span className="sr-only">Télécharger l’image</span>
+            </a>
+          ) : null}
+        </div>
         <input
           ref={input}
           type="file"
