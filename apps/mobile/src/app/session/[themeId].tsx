@@ -203,7 +203,7 @@ export default function Page() {
         total={session.questions.length}
         loop={loop}
         categoryColor={categoryColor}
-        showCrown={false}
+        showMedal={false}
         quitLabel={QUIT_LABEL}
         headerExtra={<DevSkipToResults />}
         footerExtra={null}

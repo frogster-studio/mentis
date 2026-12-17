@@ -11,7 +11,7 @@ export interface PlayShellProps {
   total: number;
   loop: PlayLoop;
   categoryColor: string;
-  showCrown: boolean;
+  showMedal: boolean;
   quitLabel: string;
   headerExtra: ReactNode;
   footerExtra: ReactNode;
@@ -26,7 +26,7 @@ export const PlayShell = ({
   total,
   loop,
   categoryColor,
-  showCrown,
+  showMedal,
   quitLabel,
   headerExtra,
   footerExtra,
@@ -46,7 +46,7 @@ export const PlayShell = ({
       header={
         <>
           <PlayHeader
-            showCrown={showCrown}
+            showMedal={showMedal}
             endsAt={play.endsAt}
             now={loop.now}
             countdownFrozen={loop.transition.countdownFrozen || loop.isHeld}

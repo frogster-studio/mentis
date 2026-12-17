@@ -71,7 +71,7 @@ export default function Page() {
       total={session.questions.length}
       loop={loop}
       categoryColor={"#FFF"}
-      showCrown={false}
+      showMedal={false}
       quitLabel={QUIT_LABEL}
       headerExtra={null}
       footerExtra={isHeld ? <OnboardingPlayHints onTry={onTry} /> : null}

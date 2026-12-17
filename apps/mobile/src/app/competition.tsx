@@ -260,7 +260,7 @@ export default function Page() {
         total={play.questions.length}
         loop={loop}
         categoryColor={attempt.category.color}
-        showCrown={true}
+        showMedal={true}
         quitLabel={COMPETITION_QUIT_LABEL}
         headerExtra={null}
         footerExtra={null}

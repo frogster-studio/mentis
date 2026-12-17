@@ -1,12 +1,17 @@
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import { Image } from "expo-image";
 import { StyleSheet, View } from "react-native";
 import { NewButton } from "@/components/ui/new-button";
 import { PlayCountdown } from "@/features/quiz/components/play-countdown";
 import { remainingSeconds } from "@/features/quiz/countdown";
-import { COLORS, CONTROL_ICON_SIZE, SPACE } from "@/theme/tokens";
+import { SPACE } from "@/theme/tokens";
+import { MEDAL_IMAGE } from "@/utils/assets";
+
+const MEDAL_WIDTH = 60;
+// The shadow trails right, so the medal itself sits at 84 of the image's 237 px.
+const MEDAL_SHADOW_SHIFT = MEDAL_WIDTH * (0.5 - 84 / 237);
 
 export interface PlayHeaderProps {
-  showCrown: boolean;
+  showMedal: boolean;
   endsAt: number;
   now: number;
   countdownFrozen: boolean;
@@ -15,7 +20,7 @@ export interface PlayHeaderProps {
 }
 
 export const PlayHeader = ({
-  showCrown,
+  showMedal,
   endsAt,
   now,
   countdownFrozen,
@@ -24,12 +29,10 @@ export const PlayHeader = ({
 }: PlayHeaderProps) => {
   return (
     <View style={styles.row}>
-      {showCrown ? (
-        <MaterialCommunityIcons
-          name="crown-outline"
-          size={CONTROL_ICON_SIZE}
-          color={COLORS.primary}
-        />
+      {showMedal ? (
+        <View pointerEvents="none" style={styles.medalSlot}>
+          <Image source={MEDAL_IMAGE} contentFit="contain" style={styles.medal} />
+        </View>
       ) : null}
       <PlayCountdown seconds={remainingSeconds(endsAt, now)} frozen={countdownFrozen} />
       <View style={styles.spacer} />
@@ -58,5 +61,17 @@ const styles = StyleSheet.create({
   },
   spacer: {
     flex: 1,
+  },
+  medalSlot: {
+    position: "absolute",
+    top: -SPACE.sm,
+    left: 0,
+    right: 0,
+    alignItems: "center",
+  },
+  medal: {
+    width: MEDAL_WIDTH,
+    aspectRatio: 237 / 393,
+    transform: [{ translateX: MEDAL_SHADOW_SHIFT }],
   },
 });
