@@ -45,7 +45,7 @@ A correction fixes this carousel. Ask whether it should become a rule for every 
 
 ## Hugo's rules
 
-None yet.
+- A caption's score ask is out of 15, like the recap slide (« Ton score sur 15 en commentaire »).
 
 ## 4. Render
 
