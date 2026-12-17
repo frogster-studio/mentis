@@ -141,4 +141,10 @@ Database migrations live in `apps/api/src/_database/migrations/` (shared with th
   ```
 - Feedback states are never bespoke. Where the layout is known, a read with no usable data renders `Skeleton` blocks sized as their content, frozen once its retries fail; the failure raises the one toast, a tap on the frozen card re-reads it, and content replaces a skeleton instantly. Screens #77 has not migrated keep `ScreenLoading` for a pending query and `ScreenError` for a failed one (pass `onRetry` when a refetch can succeed) — both fill the content area while the screen's chrome stays. Error text is always `TEXT.body` in `danger`, centered. A pending mutation sets its `Button`'s `pending` flag (disables + spinner replaces the label) — never a freestanding spinner.
 - Vitest targets pure TS logic only (matching, reducer, draw, scoring/stats, countdown math, batching) plus the API seam's core, which is logic like any other; no component rendering tests in v1. Supabase auth wiring stays untested. Randomness, time and I/O are always injectable.
+- **A UI change is verified on the running app against the local API, real data on screen.**
+
+  ```
+  // ✅ API up, the three Anecdotes dismissed one by one: 1/3 → 2/3 → 3/3
+  // ❌ the skeleton's « 1/3 » while the API fails with ECONNREFUSED
+  ```
 - Comments follow the repo rule ([docs/agents/conventions.md](../../docs/agents/conventions.md)): none by default — prefer a longer, precise name; business-logic "why" only; one short sentence max, never multi-line, file headers included.
