@@ -1,5 +1,4 @@
 import { StyleSheet, Text, View } from "react-native";
-import { AnecdoteDots } from "@/components/anecdote/anecdote-dots";
 import { ANECDOTE_LABEL } from "@/features/anecdote/constants";
 import { TEXT } from "@/theme/text";
 import { COLORS, SPACE } from "@/theme/tokens";
@@ -13,8 +12,8 @@ export const AnecdoteFooter = ({ position, total }: AnecdoteFooterProps) => {
   return (
     <View style={styles.root}>
       <Text style={styles.label}>{ANECDOTE_LABEL}</Text>
-      <View style={styles.dots}>
-        <AnecdoteDots position={position} total={total} />
+      <View style={styles.pagination}>
+        <Text style={styles.paginationText}>{`${position + 1}/${total}`}</Text>
       </View>
     </View>
   );
@@ -29,11 +28,12 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: COLORS.stroke,
   },
-  dots: {
+  pagination: {
     ...StyleSheet.absoluteFill,
     top: SPACE.sm,
     alignItems: "center",
     justifyContent: "center",
   },
   label: { ...TEXT.anecdoteLabel, color: COLORS.inkMuted, textTransform: "uppercase" },
+  paginationText: { ...TEXT.smallTextStrong, color: COLORS.inkMuted },
 });
