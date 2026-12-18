@@ -4,6 +4,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
 import { StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import "@/lib/sentry";
 import { RootNavigator } from "@/components/root-navigator";
 import { SheetProvider } from "@/components/ui/sheet";
 import { useOnboardingStore } from "@/features/onboarding/store";

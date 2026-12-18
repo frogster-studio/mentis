@@ -137,6 +137,7 @@ const config: ExpoConfig = {
         },
       },
     ],
+    ["@sentry/react-native", { organization: "mentis-v3", project: "mentis" }],
   ],
   experiments: {
     typedRoutes: true,
@@ -153,6 +154,7 @@ const config: ExpoConfig = {
     googleIosClientId: GOOGLE_IOS_CLIENT_ID,
     revenueCatIosApiKey: read("EXPO_PUBLIC_REVENUECAT_IOS_API_KEY"),
     revenueCatAndroidApiKey: read("EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY"),
+    sentryDsn: read("EXPO_PUBLIC_SENTRY_DSN"),
   },
 };
 
