@@ -19,7 +19,7 @@ type Spec = {
     questionCount: number;
     category: { name: string; color: string; secondaryColor: string };
   };
-  cover: { anecdote: string };
+  cover: { anecdote: string; image?: string };
   questions: Question[];
   cta: { title: string };
   handle: string;
@@ -151,9 +151,21 @@ const frame = (body: string) => `
   <div class="bottom"><span>${escapeHtml(spec.handle)}</span><img class="mark" src="${mark}"></div>
 </section>`;
 
+// An anecdote's own picture keeps its proportions, so a portrait is never cropped to 16:9.
+const coverImage = spec.cover.image
+  ? `<img src="${dataUri(readFileSync(resolve(dirname(specPath), spec.cover.image)), "image/jpeg")}" style="height:500px;align-self:center;border-radius:40px;box-shadow:0 0 0 6px ${accent};">`
+  : `<img src="${wideImage}" style="width:888px;height:500px;border-radius:40px;box-shadow:0 0 0 6px ${accent};">`;
+
+// The cover carries the logo up top instead of the handle, which frees room to sit the content lower.
+const coverFrame = (body: string) => `
+<section style="padding:200px 96px 80px;">
+  <div class="top"><span class="chip">${escapeHtml(spec.theme.name)}</span><img class="mark" src="${mark}"></div>
+  ${body}
+</section>`;
+
 // The ring sits outside the 888 × 500 frame, so the 16:9 Wide Image fills it uncropped.
-const cover = frame(`
-  <img src="${wideImage}" style="width:888px;height:500px;border-radius:40px;box-shadow:0 0 0 6px ${accent};">
+const cover = coverFrame(`
+  ${coverImage}
   <p class="title muted" style="font-size:44px;margin-top:44px;text-align:center;letter-spacing:-1px;">Tu savais que…</p>
   <h1 class="title" style="font-size:${sizeFor(
     spec.cover.anecdote,
