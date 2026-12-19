@@ -130,6 +130,7 @@ const config: ExpoConfig = {
       "expo-build-properties",
       {
         ios: {
+          enableSceneSupport: true,
           extraPods: [
             { name: "GoogleUtilities", modular_headers: true },
             { name: "RecaptchaInterop", modular_headers: true },
