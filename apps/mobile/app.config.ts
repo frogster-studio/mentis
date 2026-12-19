@@ -69,7 +69,7 @@ const withSystemBarsOnPaper: ConfigPlugin = (expoConfig) =>
 const config: ExpoConfig = {
   name: APP_NAME,
   slug: "mentis",
-  version: "1.0.3",
+  version: "1.0.4",
   orientation: "portrait",
   icon: "./assets/images/icon.png",
   scheme: APP_SCHEME,
