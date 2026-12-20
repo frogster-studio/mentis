@@ -53,8 +53,8 @@ function choices({ text, answer, wrongChoices }: Question): string[] {
   let seed = [...text].reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) >>> 0, 7);
   const deck = [answer, ...wrongChoices];
   for (let index = deck.length - 1; index > 0; index--) {
-    seed = (seed * 1103515245 + 12345) >>> 0;
-    const swap = seed % (index + 1);
+    seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+    const swap = Math.floor((seed / 2 ** 32) * (index + 1));
     [deck[index], deck[swap]] = [deck[swap], deck[index]];
   }
   return deck;
