@@ -1,19 +1,14 @@
-import { DataSource, type Repository } from "typeorm";
+import type { Repository } from "typeorm";
 import { describe, expect, it, vi } from "vitest";
 import { AuthUserEntity } from "../../_database/entities/auth-user.entity";
 import type { CompetitionAnswerEntity } from "../../_database/entities/competition-answer.entity";
 import type { CompetitionAttemptEntity } from "../../_database/entities/competition-attempt.entity";
 import { CompetitionStandingEntity } from "../../_database/entities/competition-standing.entity";
 import { PlayerProfileEntity } from "../../_database/entities/player-profile.entity";
+import { MetadataDataSource } from "../../_tests/metadata-data-source";
 import { CompetitionRepository } from "../repositories/competition.repository";
 
 const SEASON = "2026-08";
-
-class MetadataDataSource extends DataSource {
-  override buildMetadatas(): Promise<void> {
-    return super.buildMetadatas();
-  }
-}
 
 async function leaderboardHarness() {
   const source = new MetadataDataSource({

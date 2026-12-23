@@ -1,11 +1,14 @@
 import { getMetadataArgsStorage } from "typeorm";
 import { describe, expect, it } from "vitest";
+import { MetadataDataSource } from "../../_tests/metadata-data-source";
+import { CategoryEntity } from "../entities/category.entity";
 import { CompetitionAnswerEntity } from "../entities/competition-answer.entity";
 import { CompetitionAttemptEntity } from "../entities/competition-attempt.entity";
 import { PracticeDayEntity } from "../entities/practice-day.entity";
 import { QuestionEntity } from "../entities/question.entity";
 import { StatBaselineEntity } from "../entities/stat-baseline.entity";
 import { ThemeEntity } from "../entities/theme.entity";
+import { ThemeObjectEntity } from "../entities/theme-object.entity";
 
 // migration:generate drops from the database any constraint the entities stop declaring.
 const uniqueColumnsOn = (entity: object) =>
@@ -33,6 +36,33 @@ describe("themes", () => {
       nullable: false,
       onDelete: "RESTRICT",
     });
+  });
+});
+
+describe("theme objects", () => {
+  it("holds each name once", () => {
+    expect(columnOn(ThemeObjectEntity, "name")?.options.unique).toBe(true);
+  });
+
+  it("loses only the association when a Theme or a Theme Object is deleted", async () => {
+    const source = new MetadataDataSource({
+      type: "postgres",
+      entities: [CategoryEntity, QuestionEntity, ThemeEntity, ThemeObjectEntity],
+    });
+    await source.buildMetadatas();
+
+    const association = source.getManyToManyMetadata(ThemeEntity, "themeObjects");
+    const cascades = association?.foreignKeys.map((foreignKey) => ({
+      column: foreignKey.columnNames,
+      references: foreignKey.referencedTablePath,
+      onDelete: foreignKey.onDelete,
+    }));
+
+    expect(association?.tableName).toBe("themes_theme_objects");
+    expect(cascades).toEqual([
+      { column: ["theme_id"], references: "themes", onDelete: "CASCADE" },
+      { column: ["theme_object_id"], references: "theme_objects", onDelete: "CASCADE" },
+    ]);
   });
 });
 
