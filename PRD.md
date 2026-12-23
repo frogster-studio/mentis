@@ -81,7 +81,7 @@ Vocabulary: [apps/admin/CONTEXT.md](apps/admin/CONTEXT.md) (Theme Object, Theme 
       "No migration file is created or edited",
       "bun run check is green"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "contracts",

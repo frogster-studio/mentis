@@ -1,0 +1,7 @@
+## Item 1 — Theme Object entity and its association with Themes (done)
+- theme-object.entity.ts: table theme_objects, name varchar 255 unique, image varchar 255 = path inside the theme-objects bucket.
+- ThemeEntity.themeObjects: many-to-many, join table themes_theme_objects (theme_id, theme_object_id), cascade on both sides. ThemeObjectEntity has no inverse relation.
+- The unique on name is case-sensitive in the database; ignoring case is the free-name function's job (item 3).
+- Migration generated and committed by Hugo: 1798012731536-CreateThemeObjetsAndThemesThemeObjectsTables.ts. Never touch it.
+- _tests/metadata-data-source.ts: shared helper to read entity metadata without a database.
+- Next: item 2, contracts.
