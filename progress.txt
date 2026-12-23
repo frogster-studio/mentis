@@ -15,3 +15,11 @@
 - Note for item 3: macOS may give file names in decomposed Unicode (NFD); compare names normalized.
 - Sandbox: typecheck, biome, all tests green, API suite too through a throwaway no-swc config. knip not run, host does it.
 - Next: item 3, free-name function.
+
+## Item 3 — Free Theme Object name (done)
+- apps/api/src/curation/utils/free-theme-object-name.ts: freeThemeObjectName(name, takenNames) + spec. Pure, knows nothing of the database.
+- Compares NFC + lowercase; accents still count (château is not chateau). Returned name keeps the typed spelling, NFD included.
+- Suffix starts at 2, first gap filled.
+- Item 4: pass every stored name (a list of all names is fine, small table); nothing imports the function yet. Two simultaneous imports could still pick one name: the database unique is the last guard, case-sensitive only.
+- Sandbox: typecheck, biome, all tests green, API suite through the throwaway no-swc config. knip not run, host does it.
+- Next: item 4, import route.

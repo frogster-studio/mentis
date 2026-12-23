@@ -104,7 +104,7 @@ Vocabulary: [apps/admin/CONTEXT.md](apps/admin/CONTEXT.md) (Theme Object, Theme 
       "chat-2 with chat-2 taken gives chat-2-2",
       "Unit spec covers each case"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "api",
