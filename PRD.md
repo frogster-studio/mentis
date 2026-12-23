@@ -191,7 +191,7 @@ Vocabulary: [apps/admin/CONTEXT.md](apps/admin/CONTEXT.md) (Theme Object, Theme 
       "A failure keeps the Theme Object on screen and shows the message",
       "Component tests cover each case"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "admin",

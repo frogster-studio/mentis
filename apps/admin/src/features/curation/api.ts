@@ -100,6 +100,19 @@ export function useImportThemeObject() {
   });
 }
 
+export function useDeleteThemeObject() {
+  const queryClient = useQueryClient();
+  // Its associations die with it in the DB, so the cached Themes are refetched too.
+  return useMutation({
+    mutationFn: (id: string) => deleteFromApi(`/theme-objects/${id}`),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: curationKeys.themeObjects }),
+        queryClient.invalidateQueries({ queryKey: curationKeys.themes }),
+      ]),
+  });
+}
+
 export function useCategories() {
   return useQuery({
     queryKey: curationKeys.categories,

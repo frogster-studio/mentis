@@ -92,3 +92,14 @@
 - Not looked at in a real browser: no browser nor Editor session in the sandbox.
 - Sandbox: typecheck, biome, all tests green except the API suite, not run (API untouched). knip not run, host does it.
 - Next: item 10, deletion with confirmation.
+
+## Item 10 — Deletion from the Objets page (done)
+- components/theme-object-delete-dialog.tsx (names the Themes, holds the mutation), bin button in theme-object-card.tsx, useDeleteThemeObject() in api.ts: refetches the Theme Objects and the Themes, then the dialog closes.
+- components/deletion-dialog.tsx: native modal dialog (focus restored, Escape blocked while busy, « Annuler »), extracted from ThemeImageResetDialog, which now uses it. Behaviour unchanged. The older dialog.tsx (English Cancel, not native) left alone.
+- A failure shows inside the dialog, which stays open for a retry.
+- Themes failing to load: no bin button, since the confirmation could not name the associated Themes.
+- The card takes its Themes instead of a count. The dialog keeps the Themes it opened with, else the refetch would empty the list before it closes.
+- Item 11: its window has a single « Fermer », so not DeletionDialog; the showModal/focus effect there is worth sharing.
+- Not looked at in a real browser: no browser nor Editor session in the sandbox.
+- Sandbox: typecheck, biome, all tests green except the API suite, not run (API untouched). knip not run, host does it.
+- Next: item 11, Theme Objects in the Theme form. Last one.

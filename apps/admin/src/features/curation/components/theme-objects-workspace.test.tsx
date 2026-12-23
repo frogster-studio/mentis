@@ -4,7 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useLeaveWarning } from "@/components/workspace-shell";
-import { ApiError, getFromApi, postFileToApi } from "@/lib/api/client";
+import { ApiError, deleteFromApi, getFromApi, postFileToApi } from "@/lib/api/client";
 import type { Theme, ThemeObject } from "../types";
 import { extended, lossy, webpFile } from "../webp-fixtures";
 import { ThemeObjectsWorkspace } from "./theme-objects-workspace";
@@ -13,6 +13,7 @@ vi.mock("@/lib/api/client", async (original) => ({
   ...(await original<typeof import("@/lib/api/client")>()),
   getFromApi: vi.fn(),
   postFileToApi: vi.fn(),
+  deleteFromApi: vi.fn(),
 }));
 vi.mock("@/components/workspace-shell", () => ({ useLeaveWarning: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -51,6 +52,10 @@ const names = () => cards().map((card) => card.querySelector("p")?.textContent);
 const card = (name: string) =>
   cards().find((node) => node.querySelector("p")?.textContent === name) as HTMLElement;
 const text = () => container.textContent ?? "";
+const button = (label: string) =>
+  Array.from(container.querySelectorAll("button")).find(
+    (node) => node.textContent === label || node.getAttribute("aria-label") === label,
+  );
 const searchBar = () =>
   container.querySelector('[aria-label="Rechercher un objet"]') as HTMLInputElement;
 
@@ -172,6 +177,91 @@ describe("the other states", () => {
     expect(container.querySelector('[role="alert"]')).not.toBeNull();
     expect(names()).toHaveLength(4);
     expect(text()).not.toContain("Aucun thème");
+    expect(button("Supprimer « Zèbre »")).toBeUndefined();
+  });
+});
+
+describe("the deletion", () => {
+  const dialog = () => container.querySelector("dialog");
+  const namedThemes = () =>
+    Array.from(dialog()?.querySelectorAll("li") ?? []).map((node) => node.textContent);
+  const click = (label: string) => act(async () => button(label)?.click());
+
+  it("offers a labelled bin button on hover and on keyboard focus", async () => {
+    await renderWorkspace();
+    const bin = button("Supprimer « Zèbre »");
+    expect(bin?.title).toBe("Supprimer « Zèbre »");
+    expect(bin?.className).toContain("group-hover:opacity-100");
+    expect(bin?.className).toContain("focus-visible:opacity-100");
+  });
+
+  it("names every associated Theme, and sends nothing when cancelled", async () => {
+    await renderWorkspace();
+    await click("Supprimer « Zèbre »");
+    expect(dialog()?.open).toBe(true);
+    expect(dialog()?.textContent).toContain("Supprimer l’objet « Zèbre » ?");
+    expect(namedThemes()).toEqual(["Thème 1", "Thème 2"]);
+
+    await click("Annuler");
+    expect(dialog()).toBeNull();
+    expect(deleteFromApi).not.toHaveBeenCalled();
+    expect(names()).toContain("Zèbre");
+  });
+
+  it("says when no Theme is associated", async () => {
+    await renderWorkspace();
+    await click("Supprimer « chat-2 »");
+    expect(dialog()?.textContent).toContain("Aucun thème ne lui est associé.");
+    expect(namedThemes()).toEqual([]);
+  });
+
+  it("deletes on confirm, then refreshes the grid and the Themes", async () => {
+    let finish = () => {};
+    vi.mocked(deleteFromApi).mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    await renderWorkspace();
+    await click("Supprimer « Zèbre »");
+    await click("Supprimer");
+    await settle();
+    expect(deleteFromApi).toHaveBeenCalledExactlyOnceWith(`/theme-objects/${ZEBRE.id}`);
+    expect(button("Suppression…")?.disabled).toBe(true);
+    expect(names()).toContain("Zèbre");
+
+    vi.mocked(getFromApi).mockClear();
+    themeObjects = async () => [CHAT_10, ECLAIR, CHAT_2];
+    themes = async () => [themeHolding(1, [ECLAIR]), themeHolding(2, [])];
+    finish();
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(names()).toEqual(["chat-2", "chat-10", "Éclair"]);
+    expect(
+      vi
+        .mocked(getFromApi)
+        .mock.calls.map(([path]) => path)
+        .sort(),
+    ).toEqual(["/theme-objects", "/themes"]);
+  });
+
+  it("keeps the Theme Object and shows the message on a failure, then allows a retry", async () => {
+    vi.mocked(deleteFromApi).mockRejectedValueOnce(
+      new ApiError(502, "Impossible de supprimer l’image. Réessayez."),
+    );
+    await renderWorkspace();
+    await click("Supprimer « Zèbre »");
+    await click("Supprimer");
+    await settle();
+    expect(dialog()?.querySelector('[role="alert"]')?.textContent).toBe(
+      "Impossible de supprimer l’image. Réessayez.",
+    );
+    expect(names()).toContain("Zèbre");
+
+    await click("Supprimer");
+    await settle();
+    expect(deleteFromApi).toHaveBeenCalledTimes(2);
+    expect(dialog()).toBeNull();
   });
 });
 
@@ -182,10 +272,6 @@ describe("the import", () => {
       .filter((node) => node.closest("section") === null)
       .map((node) => node.textContent);
   const status = () => container.querySelector('[role="status"]')?.textContent;
-  const button = (label: string) =>
-    Array.from(container.querySelectorAll("button")).find(
-      (node) => node.textContent === label || node.getAttribute("aria-label") === label,
-    );
   const sentNames = () =>
     vi
       .mocked(postFileToApi)
