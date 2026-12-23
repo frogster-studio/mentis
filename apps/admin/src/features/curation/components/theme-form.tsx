@@ -10,6 +10,7 @@ import {
   useSaveTheme,
   useStageTheme,
   useThemeImageConfig,
+  useThemeObjects,
 } from "../api";
 import { publishBlocker, themeStagingConsequence } from "../staging";
 import { publishedLabel } from "../staging-labels";
@@ -20,6 +21,7 @@ import {
   themeDeleteBlocker,
   themeDeleteConfirmation,
   themePayloadOf,
+  toggleObjectId,
   toThemeForm,
 } from "../theme-form";
 import { pendingImageCleanup, storeImageCleanup } from "../theme-image-cleanup";
@@ -32,6 +34,8 @@ import { Field } from "./field";
 import { ImageField } from "./image-field";
 import { StagingSwitch } from "./staging-switch";
 import { ThemeImageResetDialog } from "./theme-image-reset-dialog";
+import { ThemeObjectsField } from "./theme-objects-field";
+import { ThemeObjectsPicker } from "./theme-objects-picker";
 import { TonalButton } from "./tonal-button";
 
 const IMAGE_FIELD_LABEL = {
@@ -73,12 +77,14 @@ export const ThemeForm = ({
   const [isConsequenceShown, setIsConsequenceShown] = useState(false);
   const [files, setFiles] = useState<ThemeImageFiles>({});
   const [resetSlot, setResetSlot] = useState<ThemeImageSlotEnum | null>(null);
+  const [isPickingObjects, setIsPickingObjects] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [cleanupTokens, setCleanupTokens] = useState<string[]>([]);
   const [isCleaning, setIsCleaning] = useState(false);
   const inFlight = useRef(false);
   const reset = useResetThemeImage();
   const imageConfig = useThemeImageConfig();
+  const themeObjects = useThemeObjects();
   const save = useSaveTheme();
   const stage = useStageTheme();
   const remove = useDeleteTheme();
@@ -96,6 +102,9 @@ export const ThemeForm = ({
   }, [isDirty, onDirtyChange]);
 
   const edit = (patch: Partial<ThemeFormState>) => setForm((current) => ({ ...current, ...patch }));
+
+  const toggleObject = (objectId: string) =>
+    setForm((current) => ({ ...current, objectIds: toggleObjectId(current.objectIds, objectId) }));
 
   const pickFile = (slot: ThemeImageSlotEnum, file: File | null) =>
     setFiles((current) => ({ ...current, [slot]: file ?? undefined }));
@@ -212,133 +221,155 @@ export const ThemeForm = ({
 
   const isBusy =
     save.isPending || stage.isPending || remove.isPending || reset.isPending || isCleaning;
-  const error = save.error ?? reset.error ?? stage.error ?? remove.error ?? imageConfig.error;
+  const error =
+    save.error ??
+    reset.error ??
+    stage.error ??
+    remove.error ??
+    imageConfig.error ??
+    themeObjects.error;
 
   return (
-    <form onSubmit={onSubmit} aria-busy={isBusy} className="flex flex-col gap-5">
-      <Field label="Name">
-        <input
-          type="text"
-          value={form.name}
-          onChange={(event) => edit({ name: event.target.value })}
-          disabled={isBusy}
-          aria-label="Name"
-          className={CONTROL}
-        />
-      </Field>
-
-      <Field label="Category">
-        <select
-          value={form.categoryId}
-          onChange={(event) => edit({ categoryId: event.target.value })}
-          disabled={isBusy}
-          aria-label="Category"
-          className={CONTROL}
-        >
-          <option value="">Select a Category</option>
-          {[...categories]
-            .sort((left, right) => left.name.localeCompare(right.name))
-            .map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-              </option>
-            ))}
-        </select>
-      </Field>
-
-      {Object.values(ThemeImageSlotEnum).map((slot) => (
-        <Field key={slot} {...IMAGE_FIELD_LABEL[slot]}>
-          <ImageField
-            slot={slot}
-            path={form[slot]}
-            publicBaseUrl={imageConfig.data?.publicBaseUrl}
-            file={files[slot] ?? null}
-            isBusy={isBusy}
-            onFileChange={(file) => pickFile(slot, file)}
-            onReset={theme && imageConfig.data ? () => setResetSlot(slot) : undefined}
+    <>
+      <form onSubmit={onSubmit} aria-busy={isBusy} className="flex flex-col gap-5">
+        <Field label="Name">
+          <input
+            type="text"
+            value={form.name}
+            onChange={(event) => edit({ name: event.target.value })}
+            disabled={isBusy}
+            aria-label="Name"
+            className={CONTROL}
           />
         </Field>
-      ))}
 
-      {theme ? (
-        <>
-          <Field label="Questions">
-            {theme.readyQuestionCount} ready of {theme.questionCount}
-          </Field>
-          <Field label="Staging">
-            <div className="flex items-center gap-3">
-              <StagingSwitch
-                isOn={theme.published}
-                label={publishedLabel(theme.published)}
-                isDisabled={isBusy || publishLock !== null}
-                onFlip={() => setIsConsequenceShown(true)}
-              />
-              <Badge isOn={theme.published}>{publishedLabel(theme.published)}</Badge>
-            </div>
-            {publishLock ? <p className="mt-2 text-xs text-zinc-500">{publishLock}</p> : null}
-          </Field>
-        </>
-      ) : null}
-
-      {error ? (
-        <p role="alert" className="text-red-600 text-sm">
-          {error.message}
-        </p>
-      ) : null}
-
-      {feedback ? (
-        <p role="status" className="text-sm text-zinc-600">
-          {feedback}
-        </p>
-      ) : null}
-      {cleanupTokens.length ? (
-        <div role="status" className="flex flex-col gap-2 text-sm text-zinc-600">
-          <p>L’image est enregistrée. La suppression de l’ancienne image reste à terminer.</p>
-          <button
-            type="button"
+        <Field label="Category">
+          <select
+            value={form.categoryId}
+            onChange={(event) => edit({ categoryId: event.target.value })}
             disabled={isBusy}
-            onClick={() => void retryCleanup()}
-            className="self-start text-sky-700 disabled:opacity-50"
+            aria-label="Category"
+            className={CONTROL}
           >
-            {isCleaning ? "Nettoyage…" : "Réessayer le nettoyage"}
-          </button>
-        </div>
-      ) : null}
-      {resetSlot && imageConfig.data ? (
-        <ThemeImageResetDialog
-          slot={resetSlot}
-          publicBaseUrl={imageConfig.data.publicBaseUrl}
-          isBusy={reset.isPending}
-          onDismiss={() => setResetSlot(null)}
-          onConfirm={() => void resetImage(resetSlot)}
-        />
-      ) : null}
-      <div className="flex items-center gap-3">
-        <TonalButton type="submit" isDisabled={!isDirty || payload === null || isBusy}>
-          {save.isPending ? "Enregistrement…" : theme === undefined ? "Create Theme" : "SAVE"}
-        </TonalButton>
-        {theme ? (
-          <button
-            type="button"
-            onClick={onDelete}
-            disabled={isBusy || deleteBlocker !== null}
-            className="text-sm text-zinc-500 transition-colors hover:text-red-600 disabled:text-zinc-300 disabled:hover:text-zinc-300"
-          >
-            Delete
-          </button>
-        ) : null}
-      </div>
-      {theme && deleteBlocker ? <p className="text-xs text-zinc-500">{deleteBlocker}</p> : null}
+            <option value="">Select a Category</option>
+            {[...categories]
+              .sort((left, right) => left.name.localeCompare(right.name))
+              .map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+          </select>
+        </Field>
 
-      {theme && isConsequenceShown ? (
-        <ConsequenceDialog
-          theme={theme}
-          isCategoryLastPublishedTheme={isCategoryLastPublishedTheme}
-          onDismiss={() => setIsConsequenceShown(false)}
-          onConfirm={flipPublished}
+        {Object.values(ThemeImageSlotEnum).map((slot) => (
+          <Field key={slot} {...IMAGE_FIELD_LABEL[slot]}>
+            <ImageField
+              slot={slot}
+              path={form[slot]}
+              publicBaseUrl={imageConfig.data?.publicBaseUrl}
+              file={files[slot] ?? null}
+              isBusy={isBusy}
+              onFileChange={(file) => pickFile(slot, file)}
+              onReset={theme && imageConfig.data ? () => setResetSlot(slot) : undefined}
+            />
+          </Field>
+        ))}
+
+        <ThemeObjectsField
+          objectIds={form.objectIds}
+          isBusy={isBusy}
+          onChoose={() => setIsPickingObjects(true)}
+        />
+
+        {theme ? (
+          <>
+            <Field label="Questions">
+              {theme.readyQuestionCount} ready of {theme.questionCount}
+            </Field>
+            <Field label="Staging">
+              <div className="flex items-center gap-3">
+                <StagingSwitch
+                  isOn={theme.published}
+                  label={publishedLabel(theme.published)}
+                  isDisabled={isBusy || publishLock !== null}
+                  onFlip={() => setIsConsequenceShown(true)}
+                />
+                <Badge isOn={theme.published}>{publishedLabel(theme.published)}</Badge>
+              </div>
+              {publishLock ? <p className="mt-2 text-xs text-zinc-500">{publishLock}</p> : null}
+            </Field>
+          </>
+        ) : null}
+
+        {error ? (
+          <p role="alert" className="text-red-600 text-sm">
+            {error.message}
+          </p>
+        ) : null}
+
+        {feedback ? (
+          <p role="status" className="text-sm text-zinc-600">
+            {feedback}
+          </p>
+        ) : null}
+        {cleanupTokens.length ? (
+          <div role="status" className="flex flex-col gap-2 text-sm text-zinc-600">
+            <p>L’image est enregistrée. La suppression de l’ancienne image reste à terminer.</p>
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => void retryCleanup()}
+              className="self-start text-sky-700 disabled:opacity-50"
+            >
+              {isCleaning ? "Nettoyage…" : "Réessayer le nettoyage"}
+            </button>
+          </div>
+        ) : null}
+        {resetSlot && imageConfig.data ? (
+          <ThemeImageResetDialog
+            slot={resetSlot}
+            publicBaseUrl={imageConfig.data.publicBaseUrl}
+            isBusy={reset.isPending}
+            onDismiss={() => setResetSlot(null)}
+            onConfirm={() => void resetImage(resetSlot)}
+          />
+        ) : null}
+        <div className="flex items-center gap-3">
+          <TonalButton type="submit" isDisabled={!isDirty || payload === null || isBusy}>
+            {save.isPending ? "Enregistrement…" : theme === undefined ? "Create Theme" : "SAVE"}
+          </TonalButton>
+          {theme ? (
+            <button
+              type="button"
+              onClick={onDelete}
+              disabled={isBusy || deleteBlocker !== null}
+              className="text-sm text-zinc-500 transition-colors hover:text-red-600 disabled:text-zinc-300 disabled:hover:text-zinc-300"
+            >
+              Delete
+            </button>
+          ) : null}
+        </div>
+        {theme && deleteBlocker ? <p className="text-xs text-zinc-500">{deleteBlocker}</p> : null}
+
+        {theme && isConsequenceShown ? (
+          <ConsequenceDialog
+            theme={theme}
+            isCategoryLastPublishedTheme={isCategoryLastPublishedTheme}
+            onDismiss={() => setIsConsequenceShown(false)}
+            onConfirm={flipPublished}
+          />
+        ) : null}
+      </form>
+      {/* Outside the form, or Enter in its search would save the Theme. */}
+      {isPickingObjects ? (
+        <ThemeObjectsPicker
+          objectIds={form.objectIds}
+          onToggle={toggleObject}
+          onClose={() => setIsPickingObjects(false)}
         />
       ) : null}
-    </form>
+    </>
   );
 };
 

@@ -114,7 +114,9 @@ beforeEach(() => {
   });
   vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => `blob:${(blob as File).name}`);
   vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
-  vi.mocked(getFromApi).mockResolvedValue({ publicBaseUrl: "https://images.example/" });
+  vi.mocked(getFromApi).mockImplementation(async (path) =>
+    path === "/theme-objects" ? [] : { publicBaseUrl: "https://images.example/" },
+  );
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);

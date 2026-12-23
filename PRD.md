@@ -204,7 +204,7 @@ Vocabulary: [apps/admin/CONTEXT.md](apps/admin/CONTEXT.md) (Theme Object, Theme 
       "After the save the form is clean and shows the stored associations; an image reset keeps unsaved toggles",
       "Component tests cover each case"
     ],
-    "passes": false
+    "passes": true
   }
 ]
 ```

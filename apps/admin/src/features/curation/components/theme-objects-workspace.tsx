@@ -6,7 +6,6 @@ import { AppHeader } from "@/components/app-header";
 import { useLeaveWarning } from "@/components/workspace-shell";
 import { useThemeObjects, useThemes } from "../api";
 import { searchThemeObjects } from "../search-theme-objects";
-import { sortThemeObjects } from "../sort-theme-objects";
 import type { Theme, ThemeObject } from "../types";
 import { Column } from "./column";
 import { ErrorBanner } from "./error-banner";
@@ -35,13 +34,15 @@ export const ThemeObjectsWorkspace = () => {
       : null,
   );
 
-  const sorted = useMemo(() => sortThemeObjects(themeObjects.data ?? []), [themeObjects.data]);
-  const found = useMemo(() => searchThemeObjects(query, sorted), [query, sorted]);
+  const found = useMemo(
+    () => searchThemeObjects(query, themeObjects.data ?? []),
+    [query, themeObjects.data],
+  );
 
   const themesHolding = (themeObjectId: string) =>
     themes.data?.filter(({ objectIds }) => objectIds.includes(themeObjectId));
 
-  const total = sorted.length;
+  const total = themeObjects.data?.length ?? 0;
   const count = found.length === total ? total : `${found.length} / ${total}`;
   const error = themeObjects.error ?? themes.error;
 

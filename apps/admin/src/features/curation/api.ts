@@ -28,6 +28,7 @@ import {
   sendToApi,
 } from "@/lib/api/client";
 
+import { sortThemeObjects } from "./sort-theme-objects";
 import { saveThemeWithImages } from "./theme-image-upload";
 import { themeObjectNameOf } from "./theme-object-file";
 
@@ -81,6 +82,7 @@ export function useThemeObjects() {
   return useQuery({
     queryKey: curationKeys.themeObjects,
     queryFn: () => getFromApi("/theme-objects", adminThemeObjectListResponseSchema),
+    select: sortThemeObjects,
   });
 }
 

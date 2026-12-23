@@ -103,3 +103,16 @@
 - Not looked at in a real browser: no browser nor Editor session in the sandbox.
 - Sandbox: typecheck, biome, all tests green except the API suite, not run (API untouched). knip not run, host does it.
 - Next: item 11, Theme Objects in the Theme form. Last one.
+
+## Item 11 — Theme Objects in the Theme form (done)
+- components/theme-objects-field.tsx (associated thumbnails, « Choisir les objets »), components/theme-objects-picker.tsx (the window: search, toggles, « Fermer », Escape closes too). ThemeFormState holds objectIds, so SAVE and « Create Theme » send them through the existing payload.
+- theme-form.ts: toggleObjectId; the dirty state compares objectIds as a set, since the API answers them unordered.
+- The window is rendered beside the <form>, not inside: Enter in its search would submit the Theme.
+- Theme Objects failing to load: message shown, button disabled, SAVE still sends the stored objectIds unchanged.
+- An associated id missing from the loaded list is not shown; it is still sent and the API ignores it.
+- useThemeObjects() now sorts (select), so the page, the field and the window share one order. The Objets page no longer sorts itself.
+- Extracted: modal-dialog.tsx (native modal, focus restored) under DeletionDialog and the window; theme-object-thumbnail.tsx shared by the card, the field and the window.
+- Tests: components/theme-form.test.tsx, theme-form.test.ts. theme-image.test.tsx: its API mock now answers per path.
+- Not looked at in a real browser: no browser nor Editor session in the sandbox.
+- Sandbox: typecheck, biome, all tests green except the API suite, not run (API untouched). knip not run, host does it.
+- Every item passes. Next: the human steps at the end of PRD.md.

@@ -1,6 +1,5 @@
-import Image from "next/image";
-
 import type { Theme, ThemeObject } from "../types";
+import { ThemeObjectThumbnail } from "./theme-object-thumbnail";
 
 const themeCountLabel = (count: number): string => {
   if (count === 0) return "Aucun thème";
@@ -19,16 +18,8 @@ export const ThemeObjectCard = ({ themeObject, themes, onDelete }: ThemeObjectCa
 
   return (
     <li className="group flex min-w-0 flex-col gap-2">
-      <div className="relative aspect-square rounded-lg bg-zinc-50">
-        <Image
-          src={themeObject.imageUrl}
-          alt=""
-          fill
-          draggable={false}
-          loading="lazy"
-          unoptimized
-          className="rounded-lg object-contain p-3"
-        />
+      <div className="relative">
+        <ThemeObjectThumbnail imageUrl={themeObject.imageUrl} />
         {themes ? (
           <button
             type="button"
