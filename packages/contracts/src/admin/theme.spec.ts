@@ -11,6 +11,8 @@ import {
 } from "./theme";
 
 const CATEGORY_ID = "3f1d0d3a-0000-4000-8000-000000000001";
+const CHAT = "8d5f0d3a-0000-4000-8000-000000000001";
+const CHIEN = "8d5f0d3a-0000-4000-8000-000000000002";
 
 const theme = {
   id: "5c2e0d3a-0000-4000-8000-000000000001",
@@ -19,6 +21,7 @@ const theme = {
   image: "les-simpson.webp",
   wideImage: null,
   published: true,
+  objectIds: [CHAT],
 };
 
 const listed = { ...theme, questionCount: 24, readyQuestionCount: 20 };
@@ -35,6 +38,16 @@ describe("adminThemeResponseSchema", () => {
 
   it("refuses a Theme whose Wide Image is absent rather than null", () => {
     const { wideImage: _dropped, ...absent } = theme;
+    expect(adminThemeResponseSchema.safeParse(absent).success).toBe(false);
+  });
+
+  it("carries a Theme without any Theme Object", () => {
+    const bare = { ...theme, objectIds: [] };
+    expect(adminThemeResponseSchema.parse(bare)).toEqual(bare);
+  });
+
+  it("refuses a Theme whose Theme Objects are absent rather than empty", () => {
+    const { objectIds: _dropped, ...absent } = theme;
     expect(adminThemeResponseSchema.safeParse(absent).success).toBe(false);
   });
 
@@ -163,6 +176,25 @@ describe("wide image write", () => {
   });
   it("refuses a blank Wide Image path", () => {
     expect(adminThemeWriteSchema.safeParse({ ...write, wideImage: "  " }).success).toBe(false);
+  });
+});
+
+describe("Theme Object associations write", () => {
+  it("leaves objectIds undefined when the write names none", () => {
+    expect(adminThemeWriteSchema.parse(write).objectIds).toBeUndefined();
+  });
+  it.each([
+    ["an empty list", []],
+    ["the chosen Theme Objects", [CHAT, CHIEN]],
+  ])("carries %s", (_case, objectIds) => {
+    expect(adminThemeWriteSchema.parse({ ...write, objectIds }).objectIds).toEqual(objectIds);
+  });
+  it.each([
+    ["a name where a uuid belongs", ["chat"]],
+    ["one bad id among good ones", [CHAT, ""]],
+    ["null", null],
+  ])("refuses %s", (_case, objectIds) => {
+    expect(adminThemeWriteSchema.safeParse({ ...write, objectIds }).success).toBe(false);
   });
 });
 

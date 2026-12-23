@@ -5,6 +5,7 @@ import {
   type AdminQuestionWrite,
   type AdminThemeImageReset,
   type AdminThemeListResponse,
+  type AdminThemeObjectListResponse,
   adminAnecdoteListResponseSchema,
   adminAnecdoteResponseSchema,
   adminCategoryListResponseSchema,
@@ -13,13 +14,23 @@ import {
   adminQuestionResponseSchema,
   adminThemeImageConfigSchema,
   adminThemeListResponseSchema,
+  adminThemeObjectListResponseSchema,
+  adminThemeObjectResponseSchema,
   adminThemeResponseSchema,
 } from "@mentis/contracts/admin";
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { deleteFromApi, getFromApi, putFileToApi, sendToApi } from "@/lib/api/client";
+import {
+  deleteFromApi,
+  getFromApi,
+  postFileToApi,
+  putFileToApi,
+  sendToApi,
+} from "@/lib/api/client";
 
+import { sortThemeObjects } from "./sort-theme-objects";
 import { saveThemeWithImages } from "./theme-image-upload";
+import { themeObjectNameOf } from "./theme-object-file";
 
 const curationKeys = {
   categories: ["curation", "categories"] as const,
@@ -27,6 +38,7 @@ const curationKeys = {
   allQuestions: ["curation", "questions"] as const,
   questions: (themeId: string) => ["curation", "questions", themeId] as const,
   anecdotes: ["curation", "anecdotes"] as const,
+  themeObjects: ["curation", "theme-objects"] as const,
 };
 
 export function useAnecdotes() {
@@ -63,6 +75,43 @@ export function useDeleteAnecdote() {
   return useMutation({
     mutationFn: (id: string) => deleteFromApi(`/anecdotes/${id}`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: curationKeys.anecdotes }),
+  });
+}
+
+export function useThemeObjects() {
+  return useQuery({
+    queryKey: curationKeys.themeObjects,
+    queryFn: () => getFromApi("/theme-objects", adminThemeObjectListResponseSchema),
+    select: sortThemeObjects,
+  });
+}
+
+export function useImportThemeObject() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (file: File) => {
+      const query = new URLSearchParams({ name: themeObjectNameOf(file) });
+      return postFileToApi(`/theme-objects?${query}`, file, adminThemeObjectResponseSchema);
+    },
+    // Added from the answer: a refetch per file would spend the API's rate limit twice as fast.
+    onSuccess: (imported) =>
+      queryClient.setQueryData<AdminThemeObjectListResponse>(
+        curationKeys.themeObjects,
+        (current) => current && [...current, imported],
+      ),
+  });
+}
+
+export function useDeleteThemeObject() {
+  const queryClient = useQueryClient();
+  // Its associations die with it in the DB, so the cached Themes are refetched too.
+  return useMutation({
+    mutationFn: (id: string) => deleteFromApi(`/theme-objects/${id}`),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: curationKeys.themeObjects }),
+        queryClient.invalidateQueries({ queryKey: curationKeys.themes }),
+      ]),
   });
 }
 

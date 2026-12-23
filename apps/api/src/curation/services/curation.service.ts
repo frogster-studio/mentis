@@ -33,6 +33,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { ENV, type Env } from "../../_config/env.config";
+import { ThemeEntity } from "../../_database/entities/theme.entity";
 import { anecdoteImageUrl } from "../../catalog/utils/anecdote-image-url";
 import { CurationRepository } from "../repositories/curation.repository";
 import { slugify } from "../utils/slugify";
@@ -82,7 +83,7 @@ export class CurationService {
     const themes = await this.curationRepository.listThemes();
     return adminThemeListResponseSchema.parse(
       themes.map(({ entity, questionCount, readyQuestionCount }) => ({
-        ...entity,
+        ...this.withObjectIds(entity),
         questionCount,
         readyQuestionCount,
       })),
@@ -92,17 +93,17 @@ export class CurationService {
   async createTheme(theme: AdminThemeWrite): Promise<AdminThemeResponse> {
     const slug = this.slugOf(theme.name, "Theme");
     const id = await this.themeImages.authorize(theme);
-    return adminThemeResponseSchema.parse(
-      await this.curationRepository.createTheme({
-        id,
-        name: theme.name,
-        categoryId: theme.categoryId,
-        image: theme.image,
-        wideImage: theme.wideImage,
-        slug,
-        published: false,
-      }),
-    );
+    const created = await this.curationRepository.createTheme({
+      id,
+      name: theme.name,
+      categoryId: theme.categoryId,
+      image: theme.image,
+      wideImage: theme.wideImage,
+      slug,
+      published: false,
+      themeObjects: theme.objectIds?.map((objectId) => ({ id: objectId })),
+    });
+    return adminThemeResponseSchema.parse(this.withObjectIds(created));
   }
 
   async updateTheme(id: string, theme: AdminThemeWrite): Promise<AdminThemeResponse> {
@@ -124,12 +125,13 @@ export class CurationService {
         categoryId: theme.categoryId,
         image: theme.image,
         wideImage: theme.wideImage,
+        themeObjects: theme.objectIds?.map((objectId) => ({ id: objectId })),
       },
       stored,
     );
     if (updated === null) throw new NotFoundException({ message: `Unknown theme: ${id}` });
     const cleanupTokens = await this.themeImages.cleanupReplacedImages(updated, stored);
-    return adminThemeResponseSchema.parse({ ...updated, cleanupTokens });
+    return adminThemeResponseSchema.parse({ ...this.withObjectIds(updated), cleanupTokens });
   }
 
   async resetThemeImage(
@@ -145,7 +147,7 @@ export class CurationService {
     const updated = await this.curationRepository.updateTheme({ id, [slot]: initialImage }, stored);
     if (updated === null) throw new NotFoundException("Thème introuvable.");
     const cleanupTokens = await this.themeImages.cleanupReplacedImages(updated, stored);
-    return adminThemeResponseSchema.parse({ ...updated, cleanupTokens });
+    return adminThemeResponseSchema.parse({ ...this.withObjectIds(updated), cleanupTokens });
   }
 
   // ADR 0008: the switch is stored as sent — no count is recomputed and no threshold is checked here.
@@ -154,7 +156,7 @@ export class CurationService {
     if (staged === null) {
       throw new NotFoundException({ message: `Unknown theme: ${id}` });
     }
-    return adminThemeResponseSchema.parse(staged);
+    return adminThemeResponseSchema.parse(this.withObjectIds(staged));
   }
 
   async deleteTheme(id: string): Promise<void> {
@@ -223,6 +225,10 @@ export class CurationService {
     const updated = await this.curationRepository.updateAnecdote({ id, ...anecdote });
     if (updated === null) throw new NotFoundException("Anecdote introuvable.");
     return adminAnecdoteResponseSchema.parse(updated);
+  }
+
+  private withObjectIds(theme: ThemeEntity) {
+    return { ...theme, objectIds: theme.themeObjects.map(({ id }) => id) };
   }
 
   private slugOf(name: string, kind: "Category" | "Theme"): string {

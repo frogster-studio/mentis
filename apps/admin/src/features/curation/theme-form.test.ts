@@ -6,10 +6,13 @@ import {
   themeDeleteBlocker,
   themeDeleteConfirmation,
   themePayloadOf,
+  toggleObjectId,
   toThemeForm,
 } from "./theme-form";
 
 const CATEGORY_ID = "3f1d0d3a-0000-4000-8000-000000000001";
+const CHAT_ID = "6d2e0d3a-0000-4000-8000-000000000001";
+const ZEBRE_ID = "6d2e0d3a-0000-4000-8000-000000000002";
 
 const theme = {
   id: "5c2e0d3a-0000-4000-8000-000000000001",
@@ -17,6 +20,7 @@ const theme = {
   categoryId: CATEGORY_ID,
   image: "les-simpson.webp",
   wideImage: null,
+  objectIds: [CHAT_ID, ZEBRE_ID],
   published: false,
   questionCount: 24,
   readyQuestionCount: 20,
@@ -29,6 +33,7 @@ describe("blankThemeForm", () => {
       categoryId: CATEGORY_ID,
       image: "default.webp",
       wideImage: null,
+      objectIds: [],
     });
   });
 
@@ -44,6 +49,7 @@ describe("toThemeForm", () => {
       categoryId: CATEGORY_ID,
       image: "les-simpson.webp",
       wideImage: null,
+      objectIds: [CHAT_ID, ZEBRE_ID],
     });
   });
 });
@@ -56,12 +62,14 @@ describe("themePayloadOf", () => {
         categoryId: CATEGORY_ID,
         image: "a.webp",
         wideImage: "a-wide.webp",
+        objectIds: [CHAT_ID],
       }),
     ).toEqual({
       name: "Les Simpson",
       categoryId: CATEGORY_ID,
       image: "a.webp",
       wideImage: "a-wide.webp",
+      objectIds: [CHAT_ID],
     });
   });
 
@@ -83,6 +91,20 @@ describe("isThemeFormDirty", () => {
     const saved = toThemeForm(theme);
     expect(isThemeFormDirty({ ...saved }, saved)).toBe(false);
     expect(isThemeFormDirty({ ...saved, categoryId: "moved" }, saved)).toBe(true);
+  });
+
+  it("compares the Theme Objects whatever their order", () => {
+    const saved = toThemeForm(theme);
+    expect(isThemeFormDirty({ ...saved, objectIds: [ZEBRE_ID, CHAT_ID] }, saved)).toBe(false);
+    expect(isThemeFormDirty({ ...saved, objectIds: [CHAT_ID] }, saved)).toBe(true);
+    expect(isThemeFormDirty({ ...saved, objectIds: [CHAT_ID, "other"] }, saved)).toBe(true);
+  });
+});
+
+describe("toggleObjectId", () => {
+  it("adds an absent Theme Object and removes a present one", () => {
+    expect(toggleObjectId([CHAT_ID], ZEBRE_ID)).toEqual([CHAT_ID, ZEBRE_ID]);
+    expect(toggleObjectId([CHAT_ID, ZEBRE_ID], CHAT_ID)).toEqual([ZEBRE_ID]);
   });
 });
 

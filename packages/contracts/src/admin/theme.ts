@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ThemeImageSlotEnum } from "../enums";
+import { adminThemeObjectIdSchema } from "./theme-object";
 
 export const DEFAULT_THEME_IMAGE = "default.webp";
 
@@ -13,6 +14,7 @@ export const adminThemeResponseSchema = z.object({
   image: z.string(),
   wideImage: z.string().nullable(),
   published: z.boolean(),
+  objectIds: z.array(adminThemeObjectIdSchema),
   // One retry token per replaced image whose deletion failed.
   cleanupTokens: z.array(z.string()).min(1).optional(),
 });
@@ -36,6 +38,8 @@ export const adminThemeWriteSchema = z.object({
   wideImage: z.string().trim().min(1).max(255).nullable().default(null),
   expectedWideImage: z.string().min(1).max(255).nullable().optional(),
   wideImageUploadToken: z.string().max(4096).optional(),
+  // Absent leaves the stored associations untouched; an empty list clears them.
+  objectIds: z.array(adminThemeObjectIdSchema).optional(),
 });
 export type AdminThemeWrite = z.infer<typeof adminThemeWriteSchema>;
 

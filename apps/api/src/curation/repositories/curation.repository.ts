@@ -1,10 +1,11 @@
 import { BadRequestException, ConflictException, Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { type DeepPartial, Repository } from "typeorm";
+import { type DeepPartial, In, Repository } from "typeorm";
 import { AnecdoteEntity } from "../../_database/entities/anecdote.entity";
 import { CategoryEntity } from "../../_database/entities/category.entity";
 import { QuestionEntity } from "../../_database/entities/question.entity";
 import { ThemeEntity } from "../../_database/entities/theme.entity";
+import { ThemeObjectEntity } from "../../_database/entities/theme-object.entity";
 
 // An aggregate composes its entity rather than restating it: only the computed columns are named.
 export interface CuratedTheme {
@@ -20,6 +21,8 @@ export class CurationRepository {
     @InjectRepository(ThemeEntity) private readonly themes: Repository<ThemeEntity>,
     @InjectRepository(QuestionEntity) private readonly questions: Repository<QuestionEntity>,
     @InjectRepository(AnecdoteEntity) private readonly anecdotes: Repository<AnecdoteEntity>,
+    @InjectRepository(ThemeObjectEntity)
+    private readonly themeObjects: Repository<ThemeObjectEntity>,
   ) {}
 
   listCategories(): Promise<CategoryEntity[]> {
@@ -28,24 +31,24 @@ export class CurationRepository {
 
   // Curation reads the Catalog whole, staged or not — both counts feed the dashboard's modals.
   async listThemes(): Promise<CuratedTheme[]> {
-    const { entities, raw } = await this.themes
-      .createQueryBuilder("theme")
-      .leftJoin(QuestionEntity, "question", "question.themeId = theme.id")
-      .addSelect("count(question.id)", "questionCount")
-      .addSelect(
-        "count(question.id) filter (where question.readyToBePublished)",
-        "readyQuestionCount",
-      )
-      // Grouping on the primary key carries every other Theme column with it.
-      .groupBy("theme.id")
-      .orderBy("theme.createdAt", "DESC")
-      .addOrderBy("theme.id", "DESC")
-      .getRawAndEntities<{ questionCount: string; readyQuestionCount: string }>();
+    const themes = await this.themes.find({
+      relations: { themeObjects: true },
+      order: { createdAt: "DESC", id: "DESC" },
+    });
+    // Counted apart: joining the Theme Objects here would count each Question once per association.
+    const counts = await this.questions
+      .createQueryBuilder("question")
+      .select("question.themeId", "themeId")
+      .addSelect("count(*)", "questionCount")
+      .addSelect("count(*) filter (where question.readyToBePublished)", "readyQuestionCount")
+      .groupBy("question.themeId")
+      .getRawMany<{ themeId: string; questionCount: string; readyQuestionCount: string }>();
+    const countsByTheme = new Map(counts.map((count) => [count.themeId, count]));
 
-    return entities.map((entity, index) => ({
+    return themes.map((entity) => ({
       entity,
-      questionCount: Number(raw[index].questionCount),
-      readyQuestionCount: Number(raw[index].readyQuestionCount),
+      questionCount: Number(countsByTheme.get(entity.id)?.questionCount ?? 0),
+      readyQuestionCount: Number(countsByTheme.get(entity.id)?.readyQuestionCount ?? 0),
     }));
   }
 
@@ -87,11 +90,12 @@ export class CurationRepository {
     }
 
     await this.refuseUnknownCategory(created.categoryId);
+    created.themeObjects = await this.stillStored(theme.themeObjects ?? []);
     return this.themes.save(created);
   }
 
   findTheme(id: string): Promise<ThemeEntity | null> {
-    return this.themes.findOneBy({ id });
+    return this.themes.findOne({ where: { id }, relations: { themeObjects: true } });
   }
 
   isImageReferenced(path: string): Promise<boolean> {
@@ -121,8 +125,19 @@ export class CurationRepository {
       }
       const merged = themes.merge(stored, theme);
       await this.refuseUnknownCategory(merged.categoryId);
-      return themes.save(merged);
+      if (theme.themeObjects !== undefined) {
+        merged.themeObjects = await this.stillStored(theme.themeObjects);
+      }
+      await themes.save(merged);
+      return themes.findOne({ where: { id: merged.id }, relations: { themeObjects: true } });
     });
+  }
+
+  // Another tab can delete a Theme Object the form still lists: the write goes on without it.
+  private stillStored(
+    themeObjects: DeepPartial<ThemeObjectEntity>[],
+  ): Promise<ThemeObjectEntity[]> {
+    return this.themeObjects.findBy({ id: In(themeObjects.map(({ id }) => id)) });
   }
 
   // Another tab can drop the Category a write names between the column's load and the save.
@@ -139,7 +154,9 @@ export class CurationRepository {
   // The switch names no Category, so staging skips the integrity read an authoring write owes.
   async stageTheme(theme: DeepPartial<ThemeEntity>): Promise<ThemeEntity | null> {
     const merged = await this.themes.preload(theme);
-    return merged === undefined ? null : this.themes.save(merged);
+    if (merged === undefined) return null;
+    await this.themes.save(merged);
+    return this.findTheme(merged.id);
   }
 
   // The Question relation is CASCADE, so Postgres takes the Theme's Questions with it.
@@ -189,6 +206,24 @@ export class CurationRepository {
 
   async deleteAnecdote(id: string): Promise<boolean> {
     const { affected } = await this.anecdotes.delete({ id });
+    return (affected ?? 0) > 0;
+  }
+
+  listThemeObjects(): Promise<ThemeObjectEntity[]> {
+    return this.themeObjects.find();
+  }
+
+  createThemeObject(themeObject: DeepPartial<ThemeObjectEntity>): Promise<ThemeObjectEntity> {
+    return this.themeObjects.save(this.themeObjects.create(themeObject));
+  }
+
+  findThemeObject(id: string): Promise<ThemeObjectEntity | null> {
+    return this.themeObjects.findOneBy({ id });
+  }
+
+  // The association is CASCADE, so Postgres drops the Theme Object from its Themes, never a Theme.
+  async deleteThemeObject(id: string): Promise<boolean> {
+    const { affected } = await this.themeObjects.delete({ id });
     return (affected ?? 0) > 0;
   }
 }

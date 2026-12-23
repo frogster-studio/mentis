@@ -25,6 +25,8 @@ interface WebpHeader {
   animated: boolean;
 }
 
+type StaticWebpCheck = { webp: WebpHeader } | { error: string };
+
 interface ImageCandidate {
   name: string;
   type: string;
@@ -79,19 +81,38 @@ const readWebpHeader = (bytes: Uint8Array): WebpHeader | null => {
   }
 };
 
-export function imageRuleError(
-  { name, type, size, header }: ImageCandidate,
-  rule: ImageRule,
-): string | null {
+const checkStaticWebp = ({ name, type, header }: ImageCandidate): StaticWebpCheck => {
   const isDeclaredWebp = name.toLowerCase().endsWith(".webp") && ["", "image/webp"].includes(type);
-  if (!isDeclaredWebp || !hasWebpSignature(header)) return FORMAT_ERROR;
+  if (!isDeclaredWebp || !hasWebpSignature(header)) return { error: FORMAT_ERROR };
   const webp = readWebpHeader(header);
-  if (webp === null) return UNREADABLE_ERROR;
-  if (webp.animated) return ANIMATED_ERROR;
+  if (webp === null) return { error: UNREADABLE_ERROR };
+  return webp.animated ? { error: ANIMATED_ERROR } : { webp };
+};
+
+const readCandidate = async (file: File): Promise<ImageCandidate | null> => {
+  try {
+    const header = new Uint8Array(await file.slice(0, WEBP_HEADER_BYTES).arrayBuffer());
+    return { name: file.name, type: file.type, size: file.size, header };
+  } catch {
+    return null;
+  }
+};
+
+export async function staticWebpFileError(file: File): Promise<string | null> {
+  const candidate = await readCandidate(file);
+  if (candidate === null) return UNREADABLE_ERROR;
+  const check = checkStaticWebp(candidate);
+  return "error" in check ? check.error : null;
+}
+
+export function imageRuleError(candidate: ImageCandidate, rule: ImageRule): string | null {
+  const check = checkStaticWebp(candidate);
+  if ("error" in check) return check.error;
+  const { webp } = check;
   if (webp.width !== rule.width || webp.height !== rule.height) {
     return `L’image doit mesurer ${rule.width} × ${rule.height} px.`;
   }
-  if (size > rule.maxKilobytes * BYTES_PER_KILOBYTE) {
+  if (candidate.size > rule.maxKilobytes * BYTES_PER_KILOBYTE) {
     return `L’image dépasse ${rule.maxKilobytes} Ko.`;
   }
   return null;
@@ -102,12 +123,6 @@ export async function selectedImageError(
   rule: ImageRule,
 ): Promise<string | null> {
   if (files.length !== 1) return SEVERAL_IMAGES_ERROR;
-  const [file] = files;
-  let header: Uint8Array;
-  try {
-    header = new Uint8Array(await file.slice(0, WEBP_HEADER_BYTES).arrayBuffer());
-  } catch {
-    return UNREADABLE_ERROR;
-  }
-  return imageRuleError({ name: file.name, type: file.type, size: file.size, header }, rule);
+  const candidate = await readCandidate(files[0]);
+  return candidate === null ? UNREADABLE_ERROR : imageRuleError(candidate, rule);
 }

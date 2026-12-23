@@ -32,6 +32,7 @@ const current: Theme = {
   categoryId: "3f1d0d3a-0000-4000-8000-000000000001",
   image: "old.webp",
   wideImage: null,
+  objectIds: [],
   published: false,
   questionCount: 24,
   readyQuestionCount: 20,
@@ -113,7 +114,9 @@ beforeEach(() => {
   });
   vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => `blob:${(blob as File).name}`);
   vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
-  vi.mocked(getFromApi).mockResolvedValue({ publicBaseUrl: "https://images.example/" });
+  vi.mocked(getFromApi).mockImplementation(async (path) =>
+    path === "/theme-objects" ? [] : { publicBaseUrl: "https://images.example/" },
+  );
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);

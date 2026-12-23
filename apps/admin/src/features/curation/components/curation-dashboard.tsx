@@ -33,6 +33,7 @@ import { CatalogSearch } from "./catalog-search";
 import { CategoryBadge } from "./category-badge";
 import { Column } from "./column";
 import { DetailPane } from "./detail-pane";
+import { ErrorBanner } from "./error-banner";
 import { FloorBlockDialog } from "./floor-block-dialog";
 import { ResizableColumns } from "./resizable-columns";
 import { Row } from "./row";
@@ -230,14 +231,7 @@ export const CurationDashboard = () => {
         }
       />
       <main className="flex min-h-0 w-full flex-1 flex-col">
-        {error ? (
-          <p
-            role="alert"
-            className="shrink-0 border-red-200 border-b bg-red-50 px-6 py-2 text-red-700 text-sm"
-          >
-            {error.message}
-          </p>
-        ) : null}
+        {error ? <ErrorBanner message={error.message} /> : null}
         <div className="min-h-0 flex-1 overflow-x-auto">
           <ResizableColumns listNames={["Categories", "Themes", "Questions"]}>
             <Column

@@ -1,7 +1,10 @@
-import { adminAnecdoteResponseSchema } from "@mentis/contracts/admin";
+import {
+  adminAnecdoteResponseSchema,
+  adminThemeObjectResponseSchema,
+} from "@mentis/contracts/admin";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { lossy, webpFile } from "@/features/curation/webp-fixtures";
-import { deleteFromApi, putFileToApi } from "@/lib/api/client";
+import { deleteFromApi, postFileToApi, putFileToApi } from "@/lib/api/client";
 
 const anecdote = {
   id: "3f0c1a52-6a0f-4d8e-9b8a-0c7d2e5f1a90",
@@ -64,6 +67,39 @@ describe("putFileToApi", () => {
     await expect(
       putFileToApi("/anecdotes/x/image", new Blob(["png"]), adminAnecdoteResponseSchema),
     ).rejects.toThrow("L’image doit être un fichier WebP.");
+  });
+});
+
+describe("postFileToApi", () => {
+  const themeObject = {
+    id: "6d2e0d3a-0000-4000-8000-000000000001",
+    name: "chat",
+    imageUrl: "https://images.example/theme-objects/1.webp",
+  };
+
+  it("posts the file as dropped and parses the answer with the contract", async () => {
+    vi.mocked(fetch).mockResolvedValue(Response.json(themeObject, { status: 201 }));
+    const file = webpFile(lossy(10, 10));
+
+    const imported = await postFileToApi(
+      "/theme-objects?name=chat",
+      file,
+      adminThemeObjectResponseSchema,
+    );
+
+    expect(imported).toEqual(themeObject);
+    const { url, init } = sent();
+    expect(url).toBe("/api/admin/theme-objects?name=chat");
+    expect(init.method).toBe("POST");
+    expect(init.body).toBe(file);
+  });
+
+  it("rejects with the status, so a caller can tell the rate limit apart", async () => {
+    vi.mocked(fetch).mockResolvedValue(new Response("junk", { status: 429 }));
+
+    await expect(
+      postFileToApi("/theme-objects?name=chat", new Blob(), adminThemeObjectResponseSchema),
+    ).rejects.toMatchObject({ status: 429, message: "The API answered 429." });
   });
 });
 

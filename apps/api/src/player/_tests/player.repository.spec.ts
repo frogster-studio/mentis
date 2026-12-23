@@ -1,4 +1,3 @@
-import { DataSource } from "typeorm";
 import { describe, expect, it, vi } from "vitest";
 import { AuthUserEntity } from "../../_database/entities/auth-user.entity";
 import { CategoryEntity } from "../../_database/entities/category.entity";
@@ -9,15 +8,11 @@ import { QuestionEntity } from "../../_database/entities/question.entity";
 import { QuizSessionEntity } from "../../_database/entities/quiz-session.entity";
 import { StatBaselineEntity } from "../../_database/entities/stat-baseline.entity";
 import { ThemeEntity } from "../../_database/entities/theme.entity";
+import { ThemeObjectEntity } from "../../_database/entities/theme-object.entity";
+import { MetadataDataSource } from "../../_tests/metadata-data-source";
 import { PlayerRepository } from "../repositories/player.repository";
 
 const OWNER = "11111111-1111-4111-8111-111111111111";
-
-class MetadataDataSource extends DataSource {
-  override buildMetadatas(): Promise<void> {
-    return super.buildMetadatas();
-  }
-}
 
 const dayRecords = (...values: string[]) => values.map((day) => ({ day }));
 
@@ -32,6 +27,7 @@ async function repositoryHarness(recordsByTable: Record<string, object[]>) {
       CompetitionAttemptEntity,
       CompetitionAnswerEntity,
       ThemeEntity,
+      ThemeObjectEntity,
       CategoryEntity,
       QuestionEntity,
     ],

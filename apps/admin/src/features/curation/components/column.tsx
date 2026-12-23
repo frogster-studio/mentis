@@ -5,6 +5,7 @@ import { Notice } from "./notice";
 interface ColumnProps extends PropsWithChildren {
   title: string;
   isLoading?: boolean;
+  loadingLabel?: string;
   isEmpty: boolean;
   emptyLabel: string;
   create?: { label: string; onSelect: () => void };
@@ -13,6 +14,7 @@ interface ColumnProps extends PropsWithChildren {
 export const Column = ({
   title,
   isLoading = false,
+  loadingLabel = "Loading…",
   isEmpty,
   emptyLabel,
   create,
@@ -45,7 +47,7 @@ export const Column = ({
         ) : null}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {isLoading ? <Notice>Loading…</Notice> : null}
+        {isLoading ? <Notice>{loadingLabel}</Notice> : null}
         {!isLoading && isEmpty ? <Notice>{emptyLabel}</Notice> : null}
         {!isLoading && !isEmpty ? children : null}
       </div>

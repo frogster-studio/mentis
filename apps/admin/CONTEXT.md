@@ -32,6 +32,10 @@ _Avoid_: main image, cover
 A Theme's optional 16:9 picture for social carousels, never shown in the app. Absent is null, with no stand-in; it never gates Published.
 _Avoid_: thumbnail, horizontal thumbnail, secondary image, cover
 
+**Theme Object**:
+A picture of a single thing (« Bretzel alsacien ») that Editors associate with any number of Themes, stored once however many share it. A Theme may hold none; it never gates Published. French UI label: « Objets ».
+_Avoid_: object (alone), sticker, illustration, asset
+
 **Visible**:
 The derived state of a Category holding at least one Published Theme. Never stored, never toggled.
 _Avoid_: published (of a Category)

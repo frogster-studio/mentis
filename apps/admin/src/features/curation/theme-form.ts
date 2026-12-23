@@ -10,10 +10,17 @@ export type ThemeFormState = {
   categoryId: string;
   image: string;
   wideImage: string | null;
+  objectIds: string[];
 };
 
 export function blankThemeForm(categoryId: string | null): ThemeFormState {
-  return { name: "", categoryId: categoryId ?? "", image: DEFAULT_THEME_IMAGE, wideImage: null };
+  return {
+    name: "",
+    categoryId: categoryId ?? "",
+    image: DEFAULT_THEME_IMAGE,
+    wideImage: null,
+    objectIds: [],
+  };
 }
 
 export function toThemeForm(theme: AdminThemeResponse): ThemeFormState {
@@ -22,6 +29,7 @@ export function toThemeForm(theme: AdminThemeResponse): ThemeFormState {
     categoryId: theme.categoryId,
     image: theme.image,
     wideImage: theme.wideImage,
+    objectIds: theme.objectIds,
   };
 }
 
@@ -33,8 +41,25 @@ export function themePayloadOf(form: ThemeFormState): AdminThemeWrite | null {
 
 export function isThemeFormDirty(form: ThemeFormState, saved: ThemeFormState): boolean {
   return (
-    form.name !== saved.name || form.categoryId !== saved.categoryId || form.image !== saved.image
+    form.name !== saved.name ||
+    form.categoryId !== saved.categoryId ||
+    form.image !== saved.image ||
+    !holdsSameObjects(form.objectIds, saved.objectIds)
   );
+}
+
+// The API answers the associations in no fixed order.
+function holdsSameObjects(objectIds: string[], savedObjectIds: string[]): boolean {
+  return (
+    objectIds.length === savedObjectIds.length &&
+    objectIds.every((id) => savedObjectIds.includes(id))
+  );
+}
+
+export function toggleObjectId(objectIds: string[], toggledId: string): string[] {
+  return objectIds.includes(toggledId)
+    ? objectIds.filter((id) => id !== toggledId)
+    : [...objectIds, toggledId];
 }
 
 // A Published Theme is being served, so it can only be deleted once it is unpublished.

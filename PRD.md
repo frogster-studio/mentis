@@ -1,203 +1,208 @@
-# PRD — A Theme gains an optional Wide Image for social carousels
+# PRD — Editors associate Theme Objects with Themes
 
-Vocabulary: [apps/admin/CONTEXT.md](apps/admin/CONTEXT.md) (Theme Image, Wide Image, Published, Editor). Rules: [AGENTS.md](AGENTS.md), [apps/admin/AGENTS.md](apps/admin/AGENTS.md) (read `node_modules/next/dist/docs/` before Next code), [apps/api/AGENTS.md](apps/api/AGENTS.md), [docs/agents/conventions.md](docs/agents/conventions.md), [apps/admin/docs/ui-conventions.md](apps/admin/docs/ui-conventions.md), [ADR 0007](docs/adr/0007-theme-image-bytes-never-transit-the-api.md), [ADR 0008](docs/adr/0008-curation-rules-live-in-the-admin-client.md).
+Vocabulary: [apps/admin/CONTEXT.md](apps/admin/CONTEXT.md) (Theme Object, Theme Image, Wide Image, Published, Editor). Rules: [AGENTS.md](AGENTS.md), [apps/admin/AGENTS.md](apps/admin/AGENTS.md) (read `node_modules/next/dist/docs/` before Next code), [apps/api/AGENTS.md](apps/api/AGENTS.md), [docs/agents/conventions.md](docs/agents/conventions.md), [apps/admin/docs/ui-conventions.md](apps/admin/docs/ui-conventions.md), [ADR 0003](docs/adr/0003-database-admits-only-the-api.md), [ADR 0005](docs/adr/0005-the-api-reaches-its-data-through-typeorm.md), [ADR 0008](docs/adr/0008-curation-rules-live-in-the-admin-client.md), [ADR 0010](docs/adr/0010-anecdote-images-transit-the-api-validated-never-transformed.md).
 
 ## Decisions
 
-### The Wide Image
+### The Theme Object
 
-- A Theme keeps its Theme Image (portrait, 750 × 1024, shown in the app) and gains an optional Wide Image (16:9) for social carousels.
-- Names: entity `wideImage`, column `wide_image` (varchar 255, nullable), admin contract `wideImage` (bucket path), app contract `wideImageUrl`. Never `thumbnail`, `horizontal_thumbnail`, `cover` or `secondaryImage` in code.
-- Absent is `null`. There is no default image: no `default-wide.webp`, nothing in the bucket stands in.
-- The Wide Image never gates Published; the 20-Ready gate stays the only staging rule.
-- It lives in the same `theme-images` bucket, at `<theme-id>/<upload-id>/<immutable-theme-slug>-wide.webp`.
-- Deleting a Theme deletes neither image from storage, as today.
+- A Theme Object is a picture associated with any number of Themes; a Theme holds any number of Theme Objects, zero included. No maximum, no order chosen by the Editor.
+- Its file is stored once, however many Themes share it.
+- Code says Theme Object (`themeObject`), never `object` alone; the French UI says « Objets ».
+- It never gates Published.
+- Its name is the file name without `.webp`, kept as typed. There is no rename: the Editor deletes and imports again.
+- Names are unique, ignoring case, within one batch too. A taken name gets the first free number: `chat`, `chat-2`, `chat-3`. Importing `chat-2` when it exists gives `chat-2-2`. The API picks the free name.
+- A name over 200 characters is refused.
 
-### Image rule (browser only)
+### Image rule
 
-- The rule becomes one rule per slot. Theme Image: WebP, 750 × 1024 px exactly, at most 204 800 bytes, not animated. Wide Image: WebP, 1600 × 900 px exactly, at most 409 600 bytes, not animated.
-- Extension, signature and MIME type must agree; nothing is converted, resized or re-encoded.
-- The API and bucket cap stays 2 MiB for both slots, as in ADR 0007.
-- The Anecdote drop zone keeps the Theme Image rule.
+- A static WebP of at most 4 MiB (4 194 304 bytes). An animated file or another format is refused.
+- No required dimensions, no transparency check, nothing converted or resized.
+- 4 MiB is a technical cap: Vercel refuses a request above about 4.5 MB.
 
-### API
+### Storage and API
 
-- The three image routes take a `slot: "image" | "wideImage"` field, defaulting to `"image"`: `POST /admin/themes/image-upload-url`, `POST /admin/themes/:id/image/reset`, `POST /admin/themes/image-cleanup` (the cleanup token carries the slot). No `wide-image` route is duplicated.
-- The Theme write carries `wideImage`, `expectedWideImage` and `wideImageUploadToken` beside the existing image fields; the admin Theme response carries `wideImage: string | null`.
-- One create or update may set both images at once; a new Theme without a Wide Image file is born with `wideImage: null`.
-- Upload authorization for the Wide Image binds the slot, the Theme, its slug and the previous Wide Image (or `null`), with the same Storage metadata checks (`image/webp`, non-empty, at most 2 MiB).
-- A stale `expectedWideImage` answers 409, like the Theme Image.
-- Reset of the `wideImage` slot sets `null`; resetting a Theme that has no Wide Image answers 400. Reset of the `image` slot is unchanged (back to `default.webp`).
-- Cleanup deletes a path only when no Theme references it in `image` or in `wide_image`; a failed deletion returns a cleanup token, as today.
-- `GET /app/themes` serves `wideImageUrl`: the composed public URL, or `null`. The mobile app ignores it.
+- The bytes transit the API, as for Anecdote Images: one call per file, `POST /admin/theme-objects?name=<name>` with the file as the raw body. The API reads the WebP header, never the `Content-Type`.
+- The files live in their own public bucket, `theme-objects`, at a path that does not depend on the name.
+- `GET /admin/theme-objects` lists every Theme Object with its id, name and public image URL.
+- `DELETE /admin/theme-objects/:id` removes the file first, then the row; its associations go with the row. If storage fails, nothing is deleted and a retry finishes the job.
+- Deleting a Theme removes its associations, never a Theme Object.
+- The admin Theme response carries `objectIds`; the Theme write accepts an optional `objectIds`, on creation and on update. Omitted leaves the associations untouched; an empty list clears them.
+- A Theme write ignores an id whose Theme Object no longer exists, and succeeds. Between two tabs, the last SAVE wins for the associations.
+- ADR 0010 and `apps/api/AGENTS.md` are updated: the Theme Object route receives raw bytes too, and the service client also uploads and deletes Theme Object files.
 
-### Admin
+### Admin: the Objets page
 
-- The Theme form shows two drop zones stacked: label « Image principale » with grey subtitle « visible sur l'application » on the same line, then « Image secondaire » with « utile pour les réseaux sociaux ». The labels are front-only; the API keeps `image`.
-- Each zone always shows its patron in its top-right corner, even when an image is present: a small frame at the slot's ratio with its dimensions marked (750/1024, 1600/900). The patron lives in `ImageDropZone`, so the Anecdote zone shows it too (750/1024).
-- The preview takes the slot's ratio (16:9 for the Wide Image). The help line under each zone states the slot's own values (« Image WebP · 1600 × 900 px · 400 Ko maximum »).
-- An empty Wide Image zone reads « Aucune image secondaire ».
-- « Supprimer l'image » on the Wide Image opens the same confirmation dialog, without the default image preview, stating « Le thème n'aura plus d'image secondaire ».
-- One SAVE (or « Create Theme ») uploads 0, 1 or 2 files, then sends one PATCH (or POST). The lost-response reconciliation and pending cleanup tokens cover both images.
+- A third workspace in the icon rail, « Objets », at `/objects`.
+- A grid of square thumbnails, uncropped, with the name and the number of associated Themes underneath.
+- French alphabetical order: accents and case ignored, `-2` before `-10`.
+- The header search filters by name, like the Anecdotes one.
+- The whole page accepts a drop of one or several files; a `+` button opens the file picker, several files allowed.
+- The import starts on drop, without a Save. Each file stands alone: the valid ones are imported, the refused ones are listed with their reason.
+- Files are sent one at a time. When the API's rate limit is reached, the import waits, then resumes the same file.
+- A bin button shows on hover and on keyboard focus. Clicking a Theme Object does nothing else.
+- Deleting asks for a confirmation that names the associated Themes, or says there is none.
 
-### Carousel skill
+### Admin: the Theme form
 
-- `fetch.ts` keeps reading `/app/*` only. A matched Theme whose `wideImageUrl` is `null` exits 1 with « Ajoute l'image secondaire du thème dans l'admin ». The no-argument listing appends « — sans image secondaire » to such Themes.
-- `render.ts` draws the cover from `theme.wideImageUrl` in an 888 × 500 frame; the tilted card behind the logo on the last slide keeps `theme.imageUrl`.
-- `SKILL.md` documents `wideImageUrl` in the spec's `theme`.
+- Under the two image fields, an « Objets » field shows the thumbnails and names of the associated Theme Objects, and a « Choisir les objets » button that opens the window.
+- The window lists every Theme Object with a search by name; a click toggles the association. Its only button is « Fermer ».
+- A toggle changes the form alone. The existing SAVE is the only save of the page: it stores the associations with the rest, and leaving without it triggers the usual unsaved-changes warning.
+- A Theme being created can already pick its Theme Objects; they go with « Create Theme ».
+- Removing an association happens in the window only.
 
-### Docs
+### Areas
 
-- ADR 0007 is rewritten in place (forward-only) to cover both Theme images: one rule per slot, `null` instead of a default for the Wide Image, cleanup checking both columns. No new ADR.
+- API: database entities, curation feature. Contracts: admin. Admin: workspace shell, curation feature.
 
 ### Test seams
 
-- Image rule per slot: `apps/admin/src/features/curation/image-rule.test.ts` with `webp-fixtures.ts`.
-- Upload, authorization, reset and cleanup per slot: `apps/api/src/curation/_tests/theme-image.service.spec.ts`.
-- Admin routes: `apps/api/src/curation/_tests/admin-curation.e2e-spec.ts` (Nest testing module, fake repository).
-- `/app/themes`: the catalog e2e beside it.
-- Double upload and one write: `apps/admin/src/features/curation/theme-image-upload.test.ts`.
-- Two-zone form: `apps/admin/src/features/curation/components/theme-image.test.tsx`.
-- Carousel: no test suite; checked by running `fetch.ts` against a local stub and `render.ts` on a local 1600 × 900 fixture.
+- Entity metadata: the schema constraints spec.
+- Contracts: the admin Theme and Anecdote contract specs.
+- API routes: the Anecdote Image e2e for the raw body and storage, the admin curation e2e for Theme writes, both with fakes; the WebP fixtures of the curation tests.
+- Admin: the Anecdotes workspace tests, the Theme image tests, the image rule and search unit tests.
 
 ### Out of scope
 
-- Any mobile screen (only test fixtures gain `wideImageUrl`).
-- A « sans Wide Image » marker in the admin Themes list.
-- Deleting images when a Theme is deleted; any background orphan collector.
-- Any change to the Anecdote Image flow beyond receiving the patron.
-- Writing a migration: Hugo generates it.
+- `GET /app/themes` and every `/app` route, the mobile app, the carousel skill.
+- Renaming or replacing a Theme Object, ordering them within a Theme.
+- Any orphan file collector.
 
 ## Items
 
 ```json
 [
   {
-    "category": "api",
-    "description": "ThemeEntity gains a nullable wideImage column (wide_image, varchar 255, a bucket path)",
+    "category": "schema",
+    "description": "The Theme Object entity and its many-to-many association with Themes",
     "steps": [
-      "ThemeEntity declares wideImage: string | null on column wide_image, varchar 255, nullable",
-      "No file is added under apps/api/src/_database/migrations/",
+      "The entity follows the shape of theme.entity.ts: generated uuid, unique name, storage path, timestamps",
+      "The schema constraints spec proves the name is unique and the association cascades on both sides, never deleting a Theme or a Theme Object through the other",
+      "No migration file is created or edited",
       "bun run check is green"
+    ],
+    "passes": true
+  },
+  {
+    "category": "contracts",
+    "description": "Admin schemas for Theme Objects, and objectIds on the Theme read and write",
+    "steps": [
+      "The list and single responses parse id, name and imageUrl",
+      "The import query refuses an empty name and a name over 200 characters",
+      "The Theme response requires objectIds; the Theme write parses with objectIds absent (left undefined), empty and filled, and refuses a non-uuid id",
+      "Contract specs cover each case"
     ],
     "passes": true
   },
   {
     "category": "api",
-    "description": "GET /app/themes serves wideImageUrl, the composed public URL or null",
+    "description": "Pure function giving the first free Theme Object name",
     "steps": [
-      "appThemeListResponseSchema requires wideImageUrl: z.url().nullable()",
-      "A Theme with wideImage 'x/y/slug-wide.webp' answers wideImageUrl '<SUPABASE_URL>/storage/v1/object/public/theme-images/x/y/slug-wide.webp'",
-      "A Theme with wideImage null answers wideImageUrl: null; imageUrl is unchanged",
-      "Catalog e2e through the Nest testing module covers both cases",
-      "Mobile test fixtures gain wideImageUrl; no mobile screen changes",
-      "bun run check is green"
+      "A free name comes back as typed",
+      "chat with chat taken gives chat-2; with chat and chat-2 taken gives chat-3; a gap is filled by the first free number",
+      "Chat with chat taken gives Chat-2",
+      "chat-2 with chat-2 taken gives chat-2-2",
+      "Unit spec covers each case"
     ],
     "passes": true
   },
   {
     "category": "api",
-    "description": "ThemeImageService signs, authorizes and cleans up per slot, and the admin contracts carry the Wide Image",
+    "description": "POST /admin/theme-objects imports one WebP file under a free name",
     "steps": [
-      "Admin contracts: the Theme response carries wideImage: string | null; the write carries wideImage (nullable), expectedWideImage, wideImageUploadToken; upload and reset inputs carry slot 'image' | 'wideImage' defaulting to 'image'",
-      "createUploadUrl with slot wideImage signs '<theme-id>/<upload-id>/<slug>-wide.webp'; a stale expectedWideImage throws Conflict",
-      "authorize rejects a Wide Image token used for the image slot and vice versa, an expired token, a token bound to another Theme or previous Wide Image",
-      "authorize checks Storage metadata for the Wide Image: image/webp, non-empty, at most 2 MiB",
-      "cleanup refuses a path still referenced in image or in wide_image of any Theme; a failed removal returns a token carrying the slot",
-      "theme-image.service.spec.ts covers every case above; admin test fixtures gain wideImage: null",
-      "bun run check is green"
+      "Without an Editor token: 401 or 403, as on the other /admin routes",
+      "A static WebP of any dimensions: 201 with id, name and imageUrl, exactly the received bytes in the theme-objects bucket",
+      "A taken name: 201 under the next free name",
+      "A non-WebP or animated file: 400; a body over 4 194 304 bytes: 413; a failed storage upload: 502 and no row",
+      "The raw parser covers this route and the Anecdote Image route only, each with its own limit",
+      "e2e through the Nest testing module with fake storage and repository",
+      "ADR 0010 and apps/api/AGENTS.md describe the second raw-body route, its bucket and its limit"
     ],
     "passes": true
   },
   {
     "category": "api",
-    "description": "The admin Theme routes create, update and reset the Wide Image",
+    "description": "GET /admin/theme-objects lists them, DELETE /admin/theme-objects/:id removes one",
     "steps": [
-      "POST /admin/themes without a Wide Image: wideImage null in the response",
-      "POST /admin/themes with both upload tokens: both paths stored in one write",
-      "PATCH /admin/themes/:id replacing the Wide Image: new path stored, previous Wide Image deleted, or a cleanupToken returned when deletion fails",
-      "PATCH with a stale expectedWideImage: 409",
-      "POST /admin/themes/:id/image/reset with slot wideImage: wideImage null, previous file cleaned; on a Theme without Wide Image: 400",
-      "POST /admin/themes/:id/image/reset without slot: unchanged behaviour, back to default.webp",
-      "admin-curation.e2e-spec.ts covers every case above with the fake repository",
-      "bun run check is green"
+      "GET answers every Theme Object with its composed public URL",
+      "DELETE: 204, the file is removed before the row",
+      "DELETE of an unknown id: 404",
+      "DELETE with failing storage: 502 and the row is kept; a retry succeeds",
+      "e2e covers each case"
+    ],
+    "passes": true
+  },
+  {
+    "category": "api",
+    "description": "The Theme routes read and store objectIds",
+    "steps": [
+      "GET /admin/themes carries each Theme's objectIds, with both Question counts unchanged",
+      "Every route answering a Theme (create, update, staging, image reset) carries its stored objectIds",
+      "POST and PATCH with objectIds store exactly that set; PATCH without it leaves the associations untouched; PATCH with [] clears them",
+      "An id whose Theme Object no longer exists is ignored and the write succeeds",
+      "The admin curation e2e covers each case; GET /app/themes is unchanged"
     ],
     "passes": true
   },
   {
     "category": "admin",
-    "description": "The image rule becomes one rule per slot: Theme Image 750 × 1024 / 200 Ko, Wide Image 1600 × 900 / 400 Ko",
+    "description": "Pure functions: Theme Object order, search and file check",
     "steps": [
-      "Wide Image rule: a 1600 × 900 WebP of 409 600 bytes passes; 409 601 bytes answers « L’image dépasse 400 Ko. »",
-      "Wide Image rule: 750 × 1024 answers « L’image doit mesurer 1600 × 900 px. »",
-      "Both rules refuse non-WebP, a mismatched extension or MIME type, and an animated VP8X",
-      "Theme Image rule keeps every existing message and threshold",
-      "image-rule.test.ts covers both rules with webp-fixtures.ts",
-      "bun run check is green"
+      "Order ignores accents and case and puts -2 before -10",
+      "Search by name reuses the Anecdote search's word matching; an empty query keeps everything",
+      "The file check accepts a static WebP of any dimensions and refuses another format, an animated file, a file over 4 MiB and a name over 200 characters, each with its French message",
+      "The Theme and Wide Image rules behave as before",
+      "Unit tests cover each case"
     ],
     "passes": true
   },
   {
     "category": "admin",
-    "description": "ImageDropZone takes its rule and always shows its patron in the top-right corner",
+    "description": "The Objets page shows every Theme Object in a searchable grid",
     "steps": [
-      "The zone validates dropped and picked files against the rule it receives",
-      "The patron (a frame at the rule's ratio with its dimensions marked) renders top-right with an image present and without one",
-      "The preview takes the rule's ratio; the help line states the rule's format, dimensions and maximum size",
-      "The Anecdote form passes the Theme Image rule and shows the 750/1024 patron; its tests stay green",
-      "bun run check is green"
+      "The icon rail links to /objects, labelled « Objets », current on that page",
+      "The grid shows each thumbnail uncropped with its name and its number of Themes, in French alphabetical order",
+      "The header search filters by name and survives a refresh through the URL",
+      "Loading, error, empty and no-match states are shown",
+      "Component tests cover the order, the counts and the search"
     ],
     "passes": true
   },
   {
     "category": "admin",
-    "description": "One SAVE uploads 0, 1 or 2 images, then sends a single Theme write",
+    "description": "Dropping files on the Objets page imports them as a batch",
     "steps": [
-      "Two files: two signed uploads (slots image and wideImage), then one PATCH carrying both paths and tokens",
-      "Only the Wide Image file: one upload with slot wideImage, then one PATCH; the Theme Image fields are unchanged",
-      "No file: one PATCH, no upload",
-      "A lost write response is reconciled against GET /themes for either uploaded path before reporting failure",
-      "theme-image-upload.test.ts covers every case above",
-      "bun run check is green"
+      "A drop anywhere on the page, or the + button's picker, accepts several files and starts at once",
+      "Files are sent one at a time with visible progress",
+      "Refused files are listed with their name and reason while the others are imported",
+      "A 429 makes the import wait then resend the same file; any other failure lists the file and moves on",
+      "The grid shows the imported Theme Objects under the names the API returned",
+      "Component tests cover a mixed batch, a 429 and a server failure"
     ],
     "passes": true
   },
   {
     "category": "admin",
-    "description": "The Theme form shows « Image principale » and « Image secondaire » drop zones",
+    "description": "A Theme Object is deleted from the Objets page after a confirmation",
     "steps": [
-      "Labels read « Image principale » with subtitle « visible sur l'application », then « Image secondaire » with subtitle « utile pour les réseaux sociaux »",
-      "A Theme without Wide Image shows « Aucune image secondaire » in the second zone",
-      "Dropping a 1600 × 900 WebP in the second zone marks the form dirty; SAVE stores it",
-      "« Supprimer l'image » on the Wide Image opens a dialog stating « Le thème n'aura plus d'image secondaire », with no default image preview; confirming leaves the zone empty",
-      "Pending cleanup tokens are kept and retried for either image",
-      "theme-image.test.tsx covers every case above",
-      "bun run check is green"
+      "The bin button appears on hover and on keyboard focus, with an aria-label and a title",
+      "The confirmation names every associated Theme, or says there is none",
+      "Cancelling sends nothing; confirming deletes, then refreshes the grid and the Themes",
+      "A failure keeps the Theme Object on screen and shows the message",
+      "Component tests cover each case"
     ],
     "passes": true
   },
   {
-    "category": "skill",
-    "description": "The carousel cover draws the Wide Image at 888 × 500 and refuses a Theme without one",
+    "category": "admin",
+    "description": "The Theme form associates Theme Objects through a window, saved by the existing SAVE",
     "steps": [
-      "fetch.ts with MENTIS_API_URL on a local stub of /app/themes: a matched Theme with wideImageUrl null exits 1 with « Ajoute l'image secondaire du thème dans l'admin »",
-      "fetch.ts without argument appends « — sans image secondaire » to Themes whose wideImageUrl is null",
-      "render.ts on a spec whose wideImageUrl points to a local 1600 × 900 WebP: 01.png shows it in an 888 × 500 frame, uncropped",
-      "The last slide's tilted card still uses theme.imageUrl",
-      "SKILL.md lists wideImageUrl in the spec's theme",
-      "bun run check is green"
-    ],
-    "passes": true
-  },
-  {
-    "category": "docs",
-    "description": "ADR 0007 is rewritten in place to cover both Theme images",
-    "steps": [
-      "States one rule per slot (750 × 1024 / 204 800 bytes and 1600 × 900 / 409 600 bytes), the slot field on the three routes, the -wide.webp path",
-      "States that the Wide Image has no default: reset sets null and nothing in the bucket stands in",
-      "States that cleanup checks both image and wide_image",
-      "No banner, no history section; no new ADR file",
-      "bun run check is green"
+      "Under the two image fields, « Objets » shows the associated thumbnails and names",
+      "« Choisir les objets » opens a window with every Theme Object, a search and a single « Fermer » button",
+      "A toggle sends nothing and makes the form dirty; toggling back makes it clean",
+      "SAVE sends objectIds with the rest; « Create Theme » does too",
+      "After the save the form is clean and shows the stored associations; an image reset keeps unsaved toggles",
+      "Component tests cover each case"
     ],
     "passes": true
   }
@@ -206,7 +211,6 @@ Vocabulary: [apps/admin/CONTEXT.md](apps/admin/CONTEXT.md) (Theme Image, Wide Im
 
 ## Human steps
 
-- After item 1: Hugo runs `bun run migration:generate`. Later items run on fake repositories and do not wait for it.
-- After the merge: Hugo applies the migration and deploys the API on Railway (the column rides the already-granted `themes` table, so no SQL grant is expected).
-- Hugo drops the Wide Images of the Published Themes in the admin and checks both drop zones by eye.
-- Hugo runs a first real carousel on a Theme that has its Wide Image.
+- After item 1, before item 2: Hugo runs `bun run migration:generate`, reviews the migration and commits it to the branch.
+- After the last item, before the API is deployed: Hugo runs `migration:run`, then the dashboard SQL: RLS and `service_role` grants on the two new tables, and the public bucket `theme-objects` limited to `image/webp` and 4 194 304 bytes. Without the tables, the admin Theme routes fail.
+- After the deployment: Hugo drops the 15 files of `.private/objets` on the Objets page, then associates a few with a Theme to check.

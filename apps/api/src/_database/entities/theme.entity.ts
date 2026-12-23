@@ -4,6 +4,8 @@ import {
   CreateDateColumn,
   Entity,
   JoinColumn,
+  JoinTable,
+  ManyToMany,
   ManyToOne,
   OneToMany,
   PrimaryGeneratedColumn,
@@ -12,6 +14,7 @@ import {
 } from "typeorm";
 import { CategoryEntity } from "./category.entity";
 import { QuestionEntity } from "./question.entity";
+import { ThemeObjectEntity } from "./theme-object.entity";
 
 @Entity("themes")
 export class ThemeEntity extends BaseEntity {
@@ -58,4 +61,12 @@ export class ThemeEntity extends BaseEntity {
     (question) => question.theme,
   )
   questions: Relation<QuestionEntity[]>;
+
+  @ManyToMany(() => ThemeObjectEntity, { onDelete: "CASCADE" })
+  @JoinTable({
+    name: "themes_theme_objects",
+    joinColumn: { name: "theme_id" },
+    inverseJoinColumn: { name: "theme_object_id" },
+  })
+  themeObjects: Relation<ThemeObjectEntity[]>;
 }
