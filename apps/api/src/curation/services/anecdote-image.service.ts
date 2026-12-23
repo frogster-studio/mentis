@@ -11,7 +11,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE } from "../../_config/supabase.config";
 import { ANECDOTE_IMAGES_BUCKET } from "../../catalog/utils/anecdote-image-url";
 import { CurationRepository } from "../repositories/curation.repository";
-import { readWebpHeader } from "../utils/read-webp-header";
+import { readStaticWebp } from "../utils/read-static-webp";
 
 const ANECDOTE_IMAGE_WIDTH = 750;
 const ANECDOTE_IMAGE_HEIGHT = 1024;
@@ -24,13 +24,13 @@ export class AnecdoteImageService {
   ) {}
 
   async replaceAnecdoteImage(id: string, file: unknown): Promise<AdminAnecdoteResponse> {
-    this.refuseUnfinishedFile(file);
+    const bytes = this.readFinishedImage(file);
     const stored = await this.repository.findAnecdote(id);
     if (stored === null) throw new NotFoundException("Anecdote introuvable.");
     const bucket = this.supabase.storage.from(ANECDOTE_IMAGES_BUCKET);
     // A fresh path per upload, so the CDN never serves the replaced image.
     const path = `${id}/${randomUUID()}.webp`;
-    const { error } = await bucket.upload(path, file, { contentType: "image/webp" });
+    const { error } = await bucket.upload(path, bytes, { contentType: "image/webp" });
     if (error) throw new BadGatewayException("Impossible d’enregistrer l’image. Réessayez.");
     const updated = await this.repository.updateAnecdote({ id, image: path });
     if (updated === null) throw new NotFoundException("Anecdote introuvable.");
@@ -60,15 +60,13 @@ export class AnecdoteImageService {
     }
   }
 
-  // The API stores the file as sent, so anything but the finished format is refused.
-  private refuseUnfinishedFile(file: unknown): asserts file is Buffer {
-    const header = Buffer.isBuffer(file) ? readWebpHeader(file) : null;
-    if (header === null) throw new BadRequestException("L’image doit être un fichier WebP.");
-    if (header.animated) throw new BadRequestException("L’image ne doit pas être animée.");
-    if (header.width !== ANECDOTE_IMAGE_WIDTH || header.height !== ANECDOTE_IMAGE_HEIGHT) {
+  private readFinishedImage(file: unknown): Buffer {
+    const { bytes, width, height } = readStaticWebp(file);
+    if (width !== ANECDOTE_IMAGE_WIDTH || height !== ANECDOTE_IMAGE_HEIGHT) {
       throw new BadRequestException(
         `L’image doit mesurer ${ANECDOTE_IMAGE_WIDTH} × ${ANECDOTE_IMAGE_HEIGHT} px.`,
       );
     }
+    return bytes;
   }
 }

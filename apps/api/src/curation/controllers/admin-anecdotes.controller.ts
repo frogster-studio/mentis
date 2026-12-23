@@ -52,7 +52,7 @@ export class AdminAnecdotesController {
     return this.curationService.updateAnecdote(id, anecdote);
   }
 
-  // The body is the raw file, read by the parser bootstrap.ts scopes to this route alone.
+  // The body is the raw file, read by the parser CurationModule scopes to this route.
   @Put(":id/image")
   replaceImage(
     @Param("id", new ZodValidationPipe(adminAnecdoteIdSchema)) id: string,

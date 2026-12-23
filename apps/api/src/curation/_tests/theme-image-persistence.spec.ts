@@ -5,6 +5,7 @@ import { AnecdoteEntity } from "../../_database/entities/anecdote.entity";
 import { CategoryEntity } from "../../_database/entities/category.entity";
 import { QuestionEntity } from "../../_database/entities/question.entity";
 import { ThemeEntity } from "../../_database/entities/theme.entity";
+import { ThemeObjectEntity } from "../../_database/entities/theme-object.entity";
 import { CurationRepository } from "../repositories/curation.repository";
 
 const updatedAt = new Date("2026-09-01T00:00:00Z");
@@ -29,6 +30,7 @@ beforeEach(() => {
     { manager: { transaction } } as unknown as Repository<ThemeEntity>,
     {} as Repository<QuestionEntity>,
     {} as Repository<AnecdoteEntity>,
+    {} as Repository<ThemeObjectEntity>,
   );
 });
 

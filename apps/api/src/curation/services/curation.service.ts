@@ -43,7 +43,7 @@ const NOTHING_TO_RESET = {
   [ThemeImageSlotEnum.WIDE_IMAGE]: "Le thème n’a pas d’image secondaire.",
 } as const satisfies Record<ThemeImageSlotEnum, string>;
 
-// No route imports a Theme Object yet, so no Theme can hold one.
+// No Theme write stores objectIds yet, so no Theme can hold one.
 const NO_OBJECT_IDS: string[] = [];
 
 @Injectable()

@@ -5,6 +5,7 @@ import { AnecdoteEntity } from "../../_database/entities/anecdote.entity";
 import { CategoryEntity } from "../../_database/entities/category.entity";
 import { QuestionEntity } from "../../_database/entities/question.entity";
 import { ThemeEntity } from "../../_database/entities/theme.entity";
+import { ThemeObjectEntity } from "../../_database/entities/theme-object.entity";
 
 // An aggregate composes its entity rather than restating it: only the computed columns are named.
 export interface CuratedTheme {
@@ -20,6 +21,8 @@ export class CurationRepository {
     @InjectRepository(ThemeEntity) private readonly themes: Repository<ThemeEntity>,
     @InjectRepository(QuestionEntity) private readonly questions: Repository<QuestionEntity>,
     @InjectRepository(AnecdoteEntity) private readonly anecdotes: Repository<AnecdoteEntity>,
+    @InjectRepository(ThemeObjectEntity)
+    private readonly themeObjects: Repository<ThemeObjectEntity>,
   ) {}
 
   listCategories(): Promise<CategoryEntity[]> {
@@ -190,5 +193,13 @@ export class CurationRepository {
   async deleteAnecdote(id: string): Promise<boolean> {
     const { affected } = await this.anecdotes.delete({ id });
     return (affected ?? 0) > 0;
+  }
+
+  listThemeObjects(): Promise<ThemeObjectEntity[]> {
+    return this.themeObjects.find();
+  }
+
+  createThemeObject(themeObject: DeepPartial<ThemeObjectEntity>): Promise<ThemeObjectEntity> {
+    return this.themeObjects.save(this.themeObjects.create(themeObject));
   }
 }

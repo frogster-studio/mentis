@@ -118,7 +118,7 @@ Vocabulary: [apps/admin/CONTEXT.md](apps/admin/CONTEXT.md) (Theme Object, Theme 
       "e2e through the Nest testing module with fake storage and repository",
       "ADR 0010 and apps/api/AGENTS.md describe the second raw-body route, its bucket and its limit"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "api",

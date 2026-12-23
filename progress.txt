@@ -23,3 +23,14 @@
 - Item 4: pass every stored name (a list of all names is fine, small table); nothing imports the function yet. Two simultaneous imports could still pick one name: the database unique is the last guard, case-sensitive only.
 - Sandbox: typecheck, biome, all tests green, API suite through the throwaway no-swc config. knip not run, host does it.
 - Next: item 4, import route.
+
+## Item 4 — POST /admin/theme-objects (done)
+- New: admin-theme-objects.controller.ts, theme-object.service.ts, utils/theme-object-image-url.ts (bucket name + public URL), admin-theme-objects.e2e-spec.ts.
+- CurationRepository: listThemeObjects() (whole entities, unordered: the admin sorts) and createThemeObject(). Item 5 reuses the list for GET.
+- utils/read-static-webp.ts: the "WebP, not animated" refusal, shared with the Anecdote Image service, which keeps its own size check. Messages unchanged.
+- CurationModule: one raw parser per image route, THEME_OBJECT_BODY_LIMIT = 4 194 304.
+- Storage path is <uuid>.webp, not the row id. Upload first, then read the names, then save: short window for two tabs picking one name; the database unique then answers 500 and the file is orphaned (accepted, ADR 0010).
+- ADR 0010 and apps/api/AGENTS.md updated for the import only. Item 5: add the Theme Object deletion to both.
+- NO_OBJECT_IDS bridge still there, item 6 removes it.
+- Sandbox: typecheck, biome, all tests green, API suite through the throwaway no-swc config. knip not run, host does it.
+- Next: item 5, list and delete routes.
