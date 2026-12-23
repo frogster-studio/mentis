@@ -67,3 +67,14 @@
 - webp-fixtures.ts: webpFile takes an optional file name.
 - Sandbox: typecheck, biome, all tests green except the API suite, not run (API untouched). knip not run, host does it.
 - Next: item 8, the Objets page grid.
+
+## Item 8 — The Objets page grid (done)
+- /objects page + theme-objects-workspace.tsx (search, sort, states) + theme-object-card.tsx (thumbnail, name, Theme count). Rail entry in workspace-shell.tsx, useThemeObjects() in api.ts (key curationKeys.themeObjects: items 9 and 10 invalidate it).
+- Theme counts are derived from the admin Themes' objectIds (useThemes), no API change. Item 10 can list the names from the same filter.
+- Themes failing to load: banner shown, grid kept, no count rather than a false « Aucun thème ».
+- Page copy is French. Column got an optional loadingLabel, default still « Loading… ». Its create prop is ready for item 9's + button, in the header band.
+- Extracted instead of copied, Anecdotes workspace now uses them too: workspace-search.tsx, use-workspace-query.ts (?q=), replace-url-param.ts, error-banner.tsx (also in the dashboard). Behaviour unchanged.
+- Tests: theme-objects-workspace.test.tsx, workspace-shell.test.tsx.
+- Not looked at in a real browser: no browser nor Editor session in the sandbox.
+- Sandbox: typecheck, biome, all tests green except the API suite, not run (API untouched). knip not run, host does it.
+- Next: item 9, batch import by drop.

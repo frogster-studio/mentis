@@ -13,6 +13,7 @@ import {
   adminQuestionResponseSchema,
   adminThemeImageConfigSchema,
   adminThemeListResponseSchema,
+  adminThemeObjectListResponseSchema,
   adminThemeResponseSchema,
 } from "@mentis/contracts/admin";
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -27,6 +28,7 @@ const curationKeys = {
   allQuestions: ["curation", "questions"] as const,
   questions: (themeId: string) => ["curation", "questions", themeId] as const,
   anecdotes: ["curation", "anecdotes"] as const,
+  themeObjects: ["curation", "theme-objects"] as const,
 };
 
 export function useAnecdotes() {
@@ -63,6 +65,13 @@ export function useDeleteAnecdote() {
   return useMutation({
     mutationFn: (id: string) => deleteFromApi(`/anecdotes/${id}`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: curationKeys.anecdotes }),
+  });
+}
+
+export function useThemeObjects() {
+  return useQuery({
+    queryKey: curationKeys.themeObjects,
+    queryFn: () => getFromApi("/theme-objects", adminThemeObjectListResponseSchema),
   });
 }
 

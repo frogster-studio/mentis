@@ -166,7 +166,7 @@ Vocabulary: [apps/admin/CONTEXT.md](apps/admin/CONTEXT.md) (Theme Object, Theme 
       "Loading, error, empty and no-match states are shown",
       "Component tests cover the order, the counts and the search"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "admin",
