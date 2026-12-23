@@ -37,7 +37,7 @@ for ((i=1; i<=$1; i++)); do
   echo "=== Ralph $i/$1 : $(date +%H:%M) ==="
   sbx exec -w "$PWD" --env-file "$ENV_FILE" "$SANDBOX" claude -p "@PRD.md @progress.txt @AGENTS.md $TASK" \
     --dangerously-skip-permissions \
-    --model claude-opus-5-5 --effort high \
+    --model claude-opus-5-6 --effort high \
     --disallowedTools "Bash(bun run migration:*),Bash(git merge *),Bash(git push *)" \
     --max-turns 200 < /dev/null | tee "$LAST"
   # check rewrites files through knip --fix and biome --write, so a dirty tree is a failure too.

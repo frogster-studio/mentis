@@ -8,5 +8,5 @@ Once the first end-to-end slice works, show it to me and wait for my feedback be
 # The prompt goes first: --disallowedTools is variadic and would swallow it.
 claude "@PRD.md @progress.txt @AGENTS.md $TASK" \
   --permission-mode auto \
-  --model claude-opus-5-5 --effort high \
+  --model claude-opus-5-6 --effort high \
   --disallowedTools "Bash(bun run migration:*),Bash(git merge *),Bash(git push *)"
