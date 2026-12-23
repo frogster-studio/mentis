@@ -130,7 +130,7 @@ Vocabulary: [apps/admin/CONTEXT.md](apps/admin/CONTEXT.md) (Theme Object, Theme 
       "DELETE with failing storage: 502 and the row is kept; a retry succeeds",
       "e2e covers each case"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "api",

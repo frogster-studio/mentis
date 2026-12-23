@@ -1,4 +1,7 @@
-import { adminThemeObjectResponseSchema } from "@mentis/contracts/admin";
+import {
+  adminThemeObjectListResponseSchema,
+  adminThemeObjectResponseSchema,
+} from "@mentis/contracts/admin";
 import { errorResponseSchema } from "@mentis/contracts/shared";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
@@ -20,6 +23,8 @@ import { extended, lossless, lossy, png } from "./webp-fixtures";
 const PLAYER_ID = "11111111-1111-4111-8111-111111111111";
 const EDITOR_ID = "22222222-2222-4222-8222-222222222222";
 const CHAT = "4d5e0d3a-0000-4000-8000-000000000001";
+const LUNE = "4d5e0d3a-0000-4000-8000-000000000003";
+const UNKNOWN_THEME_OBJECT = "4d5e0d3a-0000-4000-8000-00000000ffff";
 const IMPORTED = "4d5e0d3a-0000-4000-8000-000000000002";
 const PUBLIC_BUCKET_URL = `${testEnv.SUPABASE_URL}/storage/v1/object/public/${THEME_OBJECTS_BUCKET}/`;
 
@@ -32,7 +37,11 @@ const FILE = lossless(320, 97);
 
 let liveThemeObjects: ThemeObjectEntity[] = [];
 let uploads: { bucket: string; path: string; bytes: Buffer; contentType?: string }[] = [];
+let removals: { bucket: string; paths: string[] }[] = [];
+let events: string[] = [];
 let failUpload = false;
+let failRowDeletion = false;
+let answerRemoval: () => Promise<{ error: Error | null }> = async () => ({ error: null });
 
 // Stands in for Postgres at the repository seam: the SQL itself is proven by the live smoke.
 const fakeCurationRepository = {
@@ -44,7 +53,20 @@ const fakeCurationRepository = {
     liveThemeObjects = [...liveThemeObjects, created];
     return created;
   },
-} satisfies Pick<CurationRepository, "listThemeObjects" | "createThemeObject">;
+  async findThemeObject(id) {
+    return liveThemeObjects.find((row) => row.id === id) ?? null;
+  },
+  async deleteThemeObject(id) {
+    if (failRowDeletion) throw new Error("database down");
+    if (!liveThemeObjects.some((row) => row.id === id)) return false;
+    events.push("delete");
+    liveThemeObjects = liveThemeObjects.filter((row) => row.id !== id);
+    return true;
+  },
+} satisfies Pick<
+  CurationRepository,
+  "listThemeObjects" | "createThemeObject" | "findThemeObject" | "deleteThemeObject"
+>;
 
 const stubSupabase = {
   storage: {
@@ -53,6 +75,11 @@ const stubSupabase = {
         if (failUpload) return { data: null, error: new Error("storage down") };
         uploads.push({ bucket, path, bytes, contentType: options.contentType });
         return { data: { path }, error: null };
+      },
+      remove: (paths: string[]) => {
+        events.push("remove");
+        removals.push({ bucket, paths });
+        return answerRemoval();
       },
     }),
   },
@@ -79,10 +106,24 @@ const importFile = (
     body: new Uint8Array(body),
   });
 
+const request = (
+  method: "GET" | "DELETE",
+  path: string,
+  token: string | null = editorToken,
+): Promise<Response> =>
+  fetch(`${baseUrl}/admin/theme-objects${path}`, {
+    method,
+    headers: token === null ? {} : { Authorization: `Bearer ${token}` },
+  });
+
 beforeEach(() => {
   liveThemeObjects = [...storedThemeObjects];
   uploads = [];
+  removals = [];
+  events = [];
   failUpload = false;
+  failRowDeletion = false;
+  answerRemoval = async () => ({ error: null });
 });
 
 beforeAll(async () => {
@@ -248,5 +289,97 @@ describe("POST /admin/theme-objects e2e", () => {
       "Impossible d’enregistrer l’image. Réessayez.",
     );
     expect(liveThemeObjects).toEqual(storedThemeObjects);
+  });
+});
+
+describe("GET /admin/theme-objects e2e", () => {
+  it("answers every Theme Object with its composed public URL", async () => {
+    liveThemeObjects = [themeObject(CHAT, "chat"), themeObject(LUNE, "lune")];
+    const response = await request("GET", "");
+
+    expect(response.status).toBe(200);
+    expect(adminThemeObjectListResponseSchema.parse(await response.json())).toEqual([
+      { id: CHAT, name: "chat", imageUrl: `${PUBLIC_BUCKET_URL}${CHAT}.webp` },
+      { id: LUNE, name: "lune", imageUrl: `${PUBLIC_BUCKET_URL}${LUNE}.webp` },
+    ]);
+  });
+
+  it("with no Theme Object stored → 200 and an empty list", async () => {
+    liveThemeObjects = [];
+    const response = await request("GET", "");
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual([]);
+  });
+});
+
+describe("DELETE /admin/theme-objects/:id e2e", () => {
+  it("removes the file from storage, then the Theme Object → 204", async () => {
+    liveThemeObjects = [themeObject(CHAT, "chat"), themeObject(LUNE, "lune")];
+    const response = await request("DELETE", `/${CHAT}`);
+
+    expect(response.status).toBe(204);
+    expect(events).toEqual(["remove", "delete"]);
+    expect(removals).toEqual([{ bucket: THEME_OBJECTS_BUCKET, paths: [`${CHAT}.webp`] }]);
+    expect(liveThemeObjects.map((row) => row.id)).toEqual([LUNE]);
+  });
+
+  it.each([
+    ["answers an error", async () => ({ error: new Error("storage down") })],
+    ["throws", () => Promise.reject(new Error("network down"))],
+  ])(
+    "when the storage removal %s → 502 and the row stays, a retry succeeds",
+    async (_, removal) => {
+      answerRemoval = removal;
+      const response = await request("DELETE", `/${CHAT}`);
+
+      expect(response.status).toBe(502);
+      expect(errorResponseSchema.parse(await response.json()).message).toBe(
+        "Impossible de supprimer l’image. Réessayez.",
+      );
+      expect(liveThemeObjects).toEqual(storedThemeObjects);
+
+      answerRemoval = async () => ({ error: null });
+      expect((await request("DELETE", `/${CHAT}`)).status).toBe(204);
+      expect(liveThemeObjects).toEqual([]);
+    },
+  );
+
+  it("a row deletion failing after the storage removal is finished by a retry", async () => {
+    failRowDeletion = true;
+    expect((await request("DELETE", `/${CHAT}`)).status).toBe(500);
+    failRowDeletion = false;
+
+    expect((await request("DELETE", `/${CHAT}`)).status).toBe(204);
+    expect(liveThemeObjects).toEqual([]);
+  });
+
+  it("an unknown id → 404 « Objet introuvable. », no storage call", async () => {
+    const response = await request("DELETE", `/${UNKNOWN_THEME_OBJECT}`);
+
+    expect(response.status).toBe(404);
+    expect(errorResponseSchema.parse(await response.json())).toMatchObject({
+      code: "NOT_FOUND",
+      message: "Objet introuvable.",
+    });
+    expect(removals).toEqual([]);
+  });
+
+  it("a non-UUID id → 400 VALIDATION_FAILED", async () => {
+    const response = await request("DELETE", "/not-a-uuid");
+
+    expect(response.status).toBe(400);
+    expect(errorResponseSchema.parse(await response.json()).code).toBe("VALIDATION_FAILED");
+  });
+});
+
+describe.each([
+  ["GET", ""],
+  ["DELETE", `/${CHAT}`],
+] as const)("%s /admin/theme-objects%s auth", (method, path) => {
+  it("without a token → 401, with a player token → 403, nothing touched", async () => {
+    expect((await request(method, path, null)).status).toBe(401);
+    expect((await request(method, path, playerToken)).status).toBe(403);
+    expect(events).toEqual([]);
   });
 });

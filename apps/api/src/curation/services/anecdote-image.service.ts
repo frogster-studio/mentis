@@ -12,6 +12,7 @@ import { SUPABASE } from "../../_config/supabase.config";
 import { ANECDOTE_IMAGES_BUCKET } from "../../catalog/utils/anecdote-image-url";
 import { CurationRepository } from "../repositories/curation.repository";
 import { readStaticWebp } from "../utils/read-static-webp";
+import { removeStoredImage } from "../utils/remove-stored-image";
 
 const ANECDOTE_IMAGE_WIDTH = 750;
 const ANECDOTE_IMAGE_HEIGHT = 1024;
@@ -46,14 +47,7 @@ export class AnecdoteImageService {
     const stored = await this.repository.findAnecdote(id);
     if (stored === null) throw new NotFoundException("Anecdote introuvable.");
     if (stored.image !== null) {
-      const removed = await this.supabase.storage
-        .from(ANECDOTE_IMAGES_BUCKET)
-        .remove([stored.image])
-        .then(
-          ({ error }) => error === null,
-          () => false,
-        );
-      if (!removed) throw new BadGatewayException("Impossible de supprimer l’image. Réessayez.");
+      await removeStoredImage(this.supabase, ANECDOTE_IMAGES_BUCKET, stored.image);
     }
     if (!(await this.repository.deleteAnecdote(id))) {
       throw new NotFoundException("Anecdote introuvable.");

@@ -14,5 +14,6 @@ Theme Objects follow the same path. The Editor imports one file per call, `POST 
 - A Theme Object whose row fails to save after its upload leaves an orphan too, accepted for the same reason.
 - A failed upload answers 502: the failure is upstream, not the caller's fault.
 - Deleting an Anecdote, `DELETE /admin/anecdotes/:id`, removes its image object first, then the row: an Anecdote Image belongs to one Anecdote and is never shared. A failed removal answers 502 and keeps the row; a failed row deletion is finished by a retry, since removing an absent object is a no-op. A delete never leaves an orphan.
+- Deleting a Theme Object, `DELETE /admin/theme-objects/:id`, follows the same order with the same answers. Its file is shared by every associated Theme, so only this route removes it: deleting a Theme leaves it in place.
 - No route removes an image on its own: a replacement corrects a wrong one.
 - If the dashboard ever gains an Anecdote Image screen that converts in the browser, this ADR reopens toward ADR 0007's signed uploads.

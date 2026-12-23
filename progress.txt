@@ -34,3 +34,13 @@
 - NO_OBJECT_IDS bridge still there, item 6 removes it.
 - Sandbox: typecheck, biome, all tests green, API suite through the throwaway no-swc config. knip not run, host does it.
 - Next: item 5, list and delete routes.
+
+## Item 5 — GET /admin/theme-objects and DELETE /admin/theme-objects/:id (done)
+- ThemeObjectService.listThemeObjects / deleteThemeObject; CurationRepository.findThemeObject / deleteThemeObject. List is unordered: the admin sorts (item 7).
+- New utils/remove-stored-image.ts: storage removal or 502, shared by the Anecdote and Theme Object deletions. Anecdote behaviour and message unchanged.
+- Associations go with the row through the database cascade (item 1), no code for it.
+- Delete answers in French for the admin to show: 404 « Objet introuvable. », 502 « Impossible de supprimer l’image. Réessayez. ».
+- ADR 0010 and apps/api/AGENTS.md now cover the deletion.
+- NO_OBJECT_IDS bridge still there, item 6 removes it.
+- Sandbox: typecheck, biome, all tests green, API suite through the throwaway no-swc config. knip not run, host does it.
+- Next: item 6, objectIds on the Theme routes.

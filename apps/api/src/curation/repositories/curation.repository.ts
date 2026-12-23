@@ -202,4 +202,14 @@ export class CurationRepository {
   createThemeObject(themeObject: DeepPartial<ThemeObjectEntity>): Promise<ThemeObjectEntity> {
     return this.themeObjects.save(this.themeObjects.create(themeObject));
   }
+
+  findThemeObject(id: string): Promise<ThemeObjectEntity | null> {
+    return this.themeObjects.findOneBy({ id });
+  }
+
+  // The association is CASCADE, so Postgres drops the Theme Object from its Themes, never a Theme.
+  async deleteThemeObject(id: string): Promise<boolean> {
+    const { affected } = await this.themeObjects.delete({ id });
+    return (affected ?? 0) > 0;
+  }
 }
