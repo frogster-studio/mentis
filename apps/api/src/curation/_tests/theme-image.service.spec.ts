@@ -68,6 +68,7 @@ beforeEach(() => {
     image: "old.webp",
     wideImage: null,
     published: false,
+    themeObjects: [],
     updatedAt: new Date("2026-09-01T00:00:00Z"),
   });
   repository.findTheme.mockImplementation(async (themeId) =>
@@ -79,11 +80,11 @@ beforeEach(() => {
   repository.updateTheme.mockImplementation(async (patch, expected) => {
     events.push("database");
     if (expected.image !== current.image) throw new ConflictException();
-    current = Object.assign(new ThemeEntity(), current, patch);
+    current = Object.assign(new ThemeEntity(), current, patch, { themeObjects: [] });
     return current;
   });
   repository.createTheme.mockImplementation(async (theme) =>
-    Object.assign(new ThemeEntity(), theme, { id: theme.id ?? id }),
+    Object.assign(new ThemeEntity(), theme, { id: theme.id ?? id, themeObjects: [] }),
   );
   storage.createSignedUploadUrl.mockImplementation(async (path) => ({
     data: { signedUrl: `https://storage.example/${path}` },

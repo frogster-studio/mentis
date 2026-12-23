@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { errorResponseSchema } from "@mentis/contracts/shared";
 import { BadRequestException, ConflictException, type INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
@@ -10,6 +11,7 @@ import { AnecdoteEntity } from "../../_database/entities/anecdote.entity";
 import { CategoryEntity } from "../../_database/entities/category.entity";
 import { QuestionEntity } from "../../_database/entities/question.entity";
 import { ThemeEntity } from "../../_database/entities/theme.entity";
+import { ThemeObjectEntity } from "../../_database/entities/theme-object.entity";
 import { stubDataSource, testEnv } from "../../_tests/test-env";
 import { AppModule } from "../../app.module";
 import { JWKS } from "../../auth/jwks";
@@ -18,7 +20,6 @@ import { CurationRepository } from "../repositories/curation.repository";
 import { slugify } from "../utils/slugify";
 
 const PLAYER_ID = "11111111-1111-4111-8111-111111111111";
-const EDITOR_ID = "22222222-2222-4222-8222-222222222222";
 const TELEVISION = "3f1d0d3a-0000-4000-8000-000000000001";
 const HISTOIRE = "3f1d0d3a-0000-4000-8000-000000000002";
 const MUSIQUE = "3f1d0d3a-0000-4000-8000-000000000003";
@@ -28,6 +29,9 @@ const SIMPSON = "5c2e0d3a-0000-4000-8000-000000000001";
 const BROUILLON = "5c2e0d3a-0000-4000-8000-000000000002";
 const AUTHORED_THEME = "5c2e0d3a-0000-4000-8000-000000000003";
 const UNKNOWN_THEME = "5c2e0d3a-0000-4000-8000-00000000ffff";
+const DONUT = "6d5e0d3a-0000-4000-8000-000000000001";
+const SKATEBOARD = "6d5e0d3a-0000-4000-8000-000000000002";
+const DELETED_THEME_OBJECT = "6d5e0d3a-0000-4000-8000-00000000ffff";
 const CAPITALE = "9a3e0d3a-0000-4000-8000-000000000001";
 const DRAPEAU = "9a3e0d3a-0000-4000-8000-000000000002";
 const MONNAIE = "9a3e0d3a-0000-4000-8000-000000000003";
@@ -71,6 +75,14 @@ const storedCategories = [
   category(MUSIQUE, "Musique", "#1e88e5", "#e3f2fd", "music-note", "2026-08-10T10:00:00.000Z"),
 ];
 
+const themeObject = (id: string, name: string): ThemeObjectEntity =>
+  Object.assign(new ThemeObjectEntity(), { id, name, image: `${id}.webp` });
+
+const storedThemeObjects = [themeObject(DONUT, "donut"), themeObject(SKATEBOARD, "skateboard")];
+
+const stillStored = (themeObjects: { id?: string }[]): ThemeObjectEntity[] =>
+  storedThemeObjects.filter((row) => themeObjects.some(({ id }) => id === row.id));
+
 const theme = (
   id: string,
   name: string,
@@ -86,6 +98,7 @@ const theme = (
     image: `${id}.webp`,
     wideImage: null,
     published,
+    themeObjects: [],
     createdAt: new Date(createdAt),
   });
 
@@ -189,6 +202,7 @@ const fakeCurationRepository = {
     }
     const created = Object.assign(new ThemeEntity(), authored, {
       id: authored.id ?? AUTHORED_THEME,
+      themeObjects: stillStored(authored.themeObjects ?? []),
       createdAt: new Date("2026-08-24T10:00:00.000Z"),
     });
     liveThemes.push(created);
@@ -202,7 +216,12 @@ const fakeCurationRepository = {
     if (expected && stored.image !== expected.image) throw new ConflictException("Image changed");
     if (authored.categoryId && !liveCategories.some((row) => row.id === authored.categoryId))
       throw new BadRequestException("This Theme names a Category that no longer exists");
-    const updated = Object.assign(new ThemeEntity(), stored, authored);
+    const updated = Object.assign(new ThemeEntity(), stored, authored, {
+      themeObjects:
+        authored.themeObjects === undefined
+          ? stored.themeObjects
+          : stillStored(authored.themeObjects),
+    });
     liveThemes = liveThemes.map((row) => (row.id === updated.id ? updated : row));
     return updated;
   },
@@ -420,6 +439,7 @@ describe("admin curation routes e2e", () => {
   let baseUrl: string;
   let playerToken: string;
   let editorToken: string;
+  let mint: (sub: string, appMetadata: JWTPayload) => Promise<string>;
 
   const asEditor = (path: string) =>
     fetch(`${baseUrl}${path}`, { headers: { Authorization: `Bearer ${editorToken}` } });
@@ -437,7 +457,9 @@ describe("admin curation routes e2e", () => {
       body: route.body === undefined ? undefined : JSON.stringify(route.body),
     });
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    // One Editor per test: a shared one would spend the suite's whole rate limit.
+    editorToken = await mint(randomUUID(), { provider: "email", role: "editor" });
     liveCategories = [...storedCategories];
     liveThemes = [...storedThemes];
     liveQuestions = [...storedQuestions];
@@ -450,7 +472,7 @@ describe("admin curation routes e2e", () => {
   beforeAll(async () => {
     const signingKey = await generateKeyPair("ES256", { extractable: true });
     const publicJwk = { ...(await exportJWK(signingKey.publicKey)), alg: "ES256", kid: "test-key" };
-    const mint = (sub: string, appMetadata: JWTPayload): Promise<string> =>
+    mint = (sub, appMetadata) =>
       new SignJWT({
         iss: `${testEnv.SUPABASE_URL}/auth/v1`,
         aud: "authenticated",
@@ -463,7 +485,6 @@ describe("admin curation routes e2e", () => {
         .setExpirationTime("1h")
         .sign(signingKey.privateKey);
     playerToken = await mint(PLAYER_ID, { provider: "google" });
-    editorToken = await mint(EDITOR_ID, { provider: "email", role: "editor" });
 
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(ENV)
@@ -1117,6 +1138,80 @@ describe("admin curation routes e2e", () => {
     const second = await (await write(WRITE_ROUTES[11], editorToken)).json();
 
     expect(second.path).not.toBe(first.path);
+  });
+
+  describe("the associated Theme Objects", () => {
+    const patchSimpson = async (associations: { objectIds?: string[] }) => {
+      const response = await write(
+        {
+          method: "PATCH",
+          path: `/admin/themes/${SIMPSON}`,
+          body: { ...AUTHORED_THEME_WRITE, image: `${SIMPSON}.webp`, ...associations },
+        },
+        editorToken,
+      );
+      expect(response.status).toBe(200);
+      return (await response.json()).objectIds;
+    };
+
+    const listedSimpson = async () => {
+      const listed = await (await asEditor("/admin/themes")).json();
+      return listed.find((row: { id: string }) => row.id === SIMPSON);
+    };
+
+    beforeEach(() => {
+      liveThemes = liveThemes.map((row) =>
+        row.id === SIMPSON
+          ? Object.assign(new ThemeEntity(), row, { themeObjects: storedThemeObjects })
+          : row,
+      );
+    });
+
+    it("GET /admin/themes carries them beside both Question counts", async () => {
+      expect(await listedSimpson()).toMatchObject({
+        objectIds: [DONUT, SKATEBOARD],
+        questionCount: 3,
+        readyQuestionCount: 2,
+      });
+    });
+
+    it("POST /admin/themes stores the ones it names, minus a deleted one", async () => {
+      const response = await write(
+        {
+          method: "POST",
+          path: "/admin/themes",
+          body: { ...AUTHORED_THEME_WRITE, objectIds: [SKATEBOARD, DELETED_THEME_OBJECT] },
+        },
+        editorToken,
+      );
+
+      expect(response.status).toBe(201);
+      expect((await response.json()).objectIds).toEqual([SKATEBOARD]);
+    });
+
+    it.each([
+      ["the named set", { objectIds: [DONUT] }, [DONUT]],
+      ["the named set minus a deleted one", { objectIds: [DONUT, DELETED_THEME_OBJECT] }, [DONUT]],
+      ["none from an empty list", { objectIds: [] }, []],
+      ["the previous set when objectIds is absent", {}, [DONUT, SKATEBOARD]],
+    ])("PATCH /admin/themes/:id stores %s", async (_case, associations, expected) => {
+      expect(await patchSimpson(associations)).toEqual(expected);
+      expect((await listedSimpson()).objectIds).toEqual(expected);
+    });
+
+    it.each([
+      { method: "PATCH", path: `/admin/themes/${SIMPSON}/staging`, body: { published: false } },
+      {
+        method: "POST",
+        path: `/admin/themes/${SIMPSON}/image/reset`,
+        body: { expectedImage: `${SIMPSON}.webp` },
+      },
+    ])("$method $path answers with them", async (route) => {
+      const response = await write(route, editorToken);
+
+      expect(response.status).toBe(200);
+      expect((await response.json()).objectIds).toEqual([DONUT, SKATEBOARD]);
+    });
   });
 
   describe("the Wide Image", () => {

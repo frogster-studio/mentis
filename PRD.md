@@ -142,7 +142,7 @@ Vocabulary: [apps/admin/CONTEXT.md](apps/admin/CONTEXT.md) (Theme Object, Theme 
       "An id whose Theme Object no longer exists is ignored and the write succeeds",
       "The admin curation e2e covers each case; GET /app/themes is unchanged"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "admin",

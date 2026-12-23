@@ -44,3 +44,14 @@
 - NO_OBJECT_IDS bridge still there, item 6 removes it.
 - Sandbox: typecheck, biome, all tests green, API suite through the throwaway no-swc config. knip not run, host does it.
 - Next: item 6, objectIds on the Theme routes.
+
+## Item 6 — objectIds on the Theme routes (done)
+- CurationRepository: every Theme it returns carries themeObjects (findTheme, create, update, stage, list). CurationService.withObjectIds flattens them. NO_OBJECT_IDS bridge gone.
+- listThemes: Question counts now come from their own grouped query, since joining the associations would multiply them.
+- Writes: the service passes themeObjects as [{ id }] or undefined. Undefined is never saved, so associations stay; ids no longer stored are dropped by one read before the save (same unlocked read as the Category check).
+- updateTheme and stageTheme re-read the Theme after the save, for the stored set.
+- An association-only write does not move updatedAt, so it never causes a 409 in another tab: last SAVE wins.
+- objectIds come back in no fixed order: item 11 must compare them as a set for the dirty state.
+- Tests: admin curation e2e (now one Editor per test, the suite had outgrown the 120 requests a minute), theme-image-persistence spec. Also run once against a throwaway Postgres in docker with the real migrations (script not kept): create, replace, clear, omit, staging, counts, both deletions.
+- Sandbox: typecheck, biome, all tests green, API suite through the throwaway no-swc config. knip not run, host does it.
+- Next: item 7, admin pure functions.

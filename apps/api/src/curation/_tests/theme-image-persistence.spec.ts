@@ -1,5 +1,5 @@
 import { ConflictException } from "@nestjs/common";
-import type { Repository } from "typeorm";
+import { In, type Repository } from "typeorm";
 import { beforeEach, expect, it, vi } from "vitest";
 import { AnecdoteEntity } from "../../_database/entities/anecdote.entity";
 import { CategoryEntity } from "../../_database/entities/category.entity";
@@ -15,6 +15,8 @@ const stored = Object.assign(new ThemeEntity(), {
   categoryId: "category",
   updatedAt,
 });
+const donut = Object.assign(new ThemeObjectEntity(), { id: "donut" });
+const themeObjects = { findBy: vi.fn() };
 const themes = { findOne: vi.fn(), merge: vi.fn(), save: vi.fn() };
 const manager = { getRepository: vi.fn(() => themes) };
 const transaction = vi.fn(async (run: (value: typeof manager) => unknown) => run(manager));
@@ -24,13 +26,17 @@ beforeEach(() => {
   vi.clearAllMocks();
   themes.findOne.mockResolvedValue({ ...stored });
   themes.merge.mockImplementation((row, patch) => ({ ...row, ...patch }));
-  themes.save.mockImplementation(async (row) => row);
+  themes.save.mockImplementation(async (row) => {
+    themes.findOne.mockResolvedValue(row);
+    return row;
+  });
+  themeObjects.findBy.mockResolvedValue([donut]);
   repository = new CurationRepository(
     { existsBy: async () => true } as unknown as Repository<CategoryEntity>,
     { manager: { transaction } } as unknown as Repository<ThemeEntity>,
     {} as Repository<QuestionEntity>,
     {} as Repository<AnecdoteEntity>,
-    {} as Repository<ThemeObjectEntity>,
+    themeObjects as unknown as Repository<ThemeObjectEntity>,
   );
 });
 
@@ -63,4 +69,15 @@ it("refuses a changed version even if the image path has returned to the old val
     ),
   ).rejects.toThrow(ConflictException);
   expect(themes.save).not.toHaveBeenCalled();
+});
+
+it("saves only the Theme Objects that still exist", async () => {
+  await repository.updateTheme({ id: "theme", themeObjects: [{ id: "donut" }, { id: "deleted" }] });
+  expect(themeObjects.findBy).toHaveBeenCalledWith({ id: In(["donut", "deleted"]) });
+  expect(themes.save).toHaveBeenCalledWith(expect.objectContaining({ themeObjects: [donut] }));
+});
+
+it("saves no association when the write names none", async () => {
+  await repository.updateTheme({ id: "theme", image: "new.webp" }, stored);
+  expect(themes.save.mock.calls[0][0].themeObjects).toBeUndefined();
 });
