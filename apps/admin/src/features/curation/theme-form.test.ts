@@ -17,6 +17,7 @@ const theme = {
   categoryId: CATEGORY_ID,
   image: "les-simpson.webp",
   wideImage: null,
+  objectIds: [],
   published: false,
   questionCount: 24,
   readyQuestionCount: 20,

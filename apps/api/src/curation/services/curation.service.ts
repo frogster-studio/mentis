@@ -43,6 +43,9 @@ const NOTHING_TO_RESET = {
   [ThemeImageSlotEnum.WIDE_IMAGE]: "Le thème n’a pas d’image secondaire.",
 } as const satisfies Record<ThemeImageSlotEnum, string>;
 
+// No route imports a Theme Object yet, so no Theme can hold one.
+const NO_OBJECT_IDS: string[] = [];
+
 @Injectable()
 export class CurationService {
   constructor(
@@ -85,6 +88,7 @@ export class CurationService {
         ...entity,
         questionCount,
         readyQuestionCount,
+        objectIds: NO_OBJECT_IDS,
       })),
     );
   }
@@ -92,17 +96,16 @@ export class CurationService {
   async createTheme(theme: AdminThemeWrite): Promise<AdminThemeResponse> {
     const slug = this.slugOf(theme.name, "Theme");
     const id = await this.themeImages.authorize(theme);
-    return adminThemeResponseSchema.parse(
-      await this.curationRepository.createTheme({
-        id,
-        name: theme.name,
-        categoryId: theme.categoryId,
-        image: theme.image,
-        wideImage: theme.wideImage,
-        slug,
-        published: false,
-      }),
-    );
+    const created = await this.curationRepository.createTheme({
+      id,
+      name: theme.name,
+      categoryId: theme.categoryId,
+      image: theme.image,
+      wideImage: theme.wideImage,
+      slug,
+      published: false,
+    });
+    return adminThemeResponseSchema.parse({ ...created, objectIds: NO_OBJECT_IDS });
   }
 
   async updateTheme(id: string, theme: AdminThemeWrite): Promise<AdminThemeResponse> {
@@ -129,7 +132,7 @@ export class CurationService {
     );
     if (updated === null) throw new NotFoundException({ message: `Unknown theme: ${id}` });
     const cleanupTokens = await this.themeImages.cleanupReplacedImages(updated, stored);
-    return adminThemeResponseSchema.parse({ ...updated, cleanupTokens });
+    return adminThemeResponseSchema.parse({ ...updated, objectIds: NO_OBJECT_IDS, cleanupTokens });
   }
 
   async resetThemeImage(
@@ -145,7 +148,7 @@ export class CurationService {
     const updated = await this.curationRepository.updateTheme({ id, [slot]: initialImage }, stored);
     if (updated === null) throw new NotFoundException("Thème introuvable.");
     const cleanupTokens = await this.themeImages.cleanupReplacedImages(updated, stored);
-    return adminThemeResponseSchema.parse({ ...updated, cleanupTokens });
+    return adminThemeResponseSchema.parse({ ...updated, objectIds: NO_OBJECT_IDS, cleanupTokens });
   }
 
   // ADR 0008: the switch is stored as sent — no count is recomputed and no threshold is checked here.
@@ -154,7 +157,7 @@ export class CurationService {
     if (staged === null) {
       throw new NotFoundException({ message: `Unknown theme: ${id}` });
     }
-    return adminThemeResponseSchema.parse(staged);
+    return adminThemeResponseSchema.parse({ ...staged, objectIds: NO_OBJECT_IDS });
   }
 
   async deleteTheme(id: string): Promise<void> {

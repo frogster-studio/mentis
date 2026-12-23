@@ -551,6 +551,7 @@ describe("admin curation routes e2e", () => {
         categoryId: HISTOIRE,
         image: `${BROUILLON}.webp`,
         wideImage: null,
+        objectIds: [],
         published: false,
         questionCount: 1,
         readyQuestionCount: 0,
@@ -561,6 +562,7 @@ describe("admin curation routes e2e", () => {
         categoryId: TELEVISION,
         image: `${SIMPSON}.webp`,
         wideImage: null,
+        objectIds: [],
         published: true,
         questionCount: 3,
         readyQuestionCount: 2,
@@ -896,6 +898,7 @@ describe("admin curation routes e2e", () => {
       categoryId: TELEVISION,
       image: "default.webp",
       wideImage: null,
+      objectIds: [],
       published: false,
     });
     const listed = await (await asEditor("/admin/themes")).json();
@@ -905,6 +908,7 @@ describe("admin curation routes e2e", () => {
       categoryId: TELEVISION,
       image: "default.webp",
       wideImage: null,
+      objectIds: [],
       published: false,
       questionCount: 0,
       readyQuestionCount: 0,
@@ -957,6 +961,7 @@ describe("admin curation routes e2e", () => {
       categoryId: MUSIQUE,
       image: "default.webp",
       wideImage: null,
+      objectIds: [],
       published: true,
     });
   });
@@ -1042,6 +1047,7 @@ describe("admin curation routes e2e", () => {
       categoryId: HISTOIRE,
       image: `${BROUILLON}.webp`,
       wideImage: null,
+      objectIds: [],
       published: true,
     });
   });

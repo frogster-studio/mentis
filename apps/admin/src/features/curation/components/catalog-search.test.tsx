@@ -46,6 +46,7 @@ const CHEVALERIE: Theme = {
   categoryId: HISTOIRE.id,
   image: "default.webp",
   wideImage: null,
+  objectIds: [],
   published: false,
   questionCount: 1,
   readyQuestionCount: 0,

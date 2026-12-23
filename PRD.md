@@ -92,7 +92,7 @@ Vocabulary: [apps/admin/CONTEXT.md](apps/admin/CONTEXT.md) (Theme Object, Theme 
       "The Theme response requires objectIds; the Theme write parses with objectIds absent (left undefined), empty and filled, and refuses a non-uuid id",
       "Contract specs cover each case"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "api",

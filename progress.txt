@@ -5,3 +5,13 @@
 - Migration generated and committed by Hugo: 1798012731536-CreateThemeObjetsAndThemesThemeObjectsTables.ts. Never touch it.
 - _tests/metadata-data-source.ts: shared helper to read entity metadata without a database.
 - Next: item 2, contracts.
+
+## Item 2 — Admin contracts for Theme Objects and objectIds (done)
+- packages/contracts/src/admin/theme-object.ts: id, import query (name 1..THEME_OBJECT_NAME_MAX_LENGTH = 200, never trimmed), single and list responses { id, name, imageUrl }. Reuse the constant in the admin file check (item 7).
+- Response name has no max: a free-name suffix may push it past 200 (column holds 255).
+- theme.ts: response requires objectIds; write takes it optional, absent stays undefined. Duplicates in a write are not refused: item 6 stores a set.
+- BRIDGE TO REMOVE in item 6: the response requires objectIds, so curation.service.ts answers NO_OBJECT_IDS ([]) everywhere. True while no import route exists; a sent objectIds is ignored for now. Replace with the stored associations.
+- Admin: only typed Theme fixtures changed (objectIds: []). The form sends no objectIds yet, so saves leave associations untouched.
+- Note for item 3: macOS may give file names in decomposed Unicode (NFD); compare names normalized.
+- Sandbox: typecheck, biome, all tests green, API suite too through a throwaway no-swc config. knip not run, host does it.
+- Next: item 3, free-name function.
