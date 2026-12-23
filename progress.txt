@@ -55,3 +55,15 @@
 - Tests: admin curation e2e (now one Editor per test, the suite had outgrown the 120 requests a minute), theme-image-persistence spec. Also run once against a throwaway Postgres in docker with the real migrations (script not kept): create, replace, clear, omit, staging, counts, both deletions.
 - Sandbox: typecheck, biome, all tests green, API suite through the throwaway no-swc config. knip not run, host does it.
 - Next: item 7, admin pure functions.
+
+## Item 7 — Admin pure functions for Theme Objects (done)
+- All in apps/admin/src/features/curation, nothing imports them yet: sort-theme-objects.ts, search-theme-objects.ts, theme-object-file.ts, each with its test. ThemeObject type in types.ts.
+- sortThemeObjects: French collator with numbers. Accents and case only break ties (château/chateau can coexist), so the order never depends on the API's unordered list.
+- searchThemeObjects: same word matching as the Anecdotes, returns the Theme Objects alone, no highlights (PRD asks for none). Keeps the input order: sort first.
+- themeObjectFileError(file): French message or null. themeObjectNameOf(file): name without .webp, to send as ?name= in item 9.
+- A file named just « .webp » passes the check with an empty name; the API refuses it with a 400, so item 9 lists it like any failure.
+- 4 MiB cap is repeated in the admin, as the Anecdote Image limit already is.
+- image-rule.ts: format/animation check split out as staticWebpFileError, shared. Theme and Wide Image tests untouched and green.
+- webp-fixtures.ts: webpFile takes an optional file name.
+- Sandbox: typecheck, biome, all tests green except the API suite, not run (API untouched). knip not run, host does it.
+- Next: item 8, the Objets page grid.

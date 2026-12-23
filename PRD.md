@@ -154,7 +154,7 @@ Vocabulary: [apps/admin/CONTEXT.md](apps/admin/CONTEXT.md) (Theme Object, Theme 
       "The Theme and Wide Image rules behave as before",
       "Unit tests cover each case"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "admin",

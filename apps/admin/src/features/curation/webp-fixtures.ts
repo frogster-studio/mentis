@@ -33,8 +33,12 @@ export const extended = (width: number, height: number, flags = 0) => {
   return webp("VP8X", chunkData);
 };
 
-export const webpFile = (bytes: Uint8Array<ArrayBuffer>, size = bytes.length) => {
+export const webpFile = (
+  bytes: Uint8Array<ArrayBuffer>,
+  size = bytes.length,
+  name = "photo.webp",
+) => {
   const padded = new Uint8Array(size);
   padded.set(bytes);
-  return new File([padded], "photo.webp", { type: "image/webp" });
+  return new File([padded], name, { type: "image/webp" });
 };
