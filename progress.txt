@@ -78,3 +78,17 @@
 - Not looked at in a real browser: no browser nor Editor session in the sandbox.
 - Sandbox: typecheck, biome, all tests green except the API suite, not run (API untouched). knip not run, host does it.
 - Next: item 9, batch import by drop.
+
+## Item 9 — Batch import on the Objets page (done)
+- components/use-theme-object-import.ts: the batch, one file at a time. components/theme-object-import-report.tsx: progress and refused files. components/use-file-drop.ts: listens on the window, so header and rail take the drop too. + button = Column's create, opens a hidden multiple picker.
+- useImportThemeObject() in api.ts adds the API's answer to the cached list; one refetch when the batch ends. A refetch per file would spend the 120 requests a minute twice as fast.
+- 429: fixed 60 s wait, then same file again. Matches the API's block; its answer gives no delay. If the API window changes, change RATE_LIMIT_BLOCK_MS.
+- Own loop, not TanStack mutation scope/retry: those pause while the tab is hidden, the import would stall.
+- Files dropped during an import join the batch. A batch without refusal leaves no message; refusals stay until « Fermer » or the next batch.
+- Leaving through the rail during an import asks first, then drops the remaining files. workspace-shell.tsx: useLeaveWarning(message), useReportUnsavedChanges now sits on it, same text. Closing the tab or the browser's Back is not guarded.
+- client.ts: errors are now ApiError (status + message); postFileToApi beside putFileToApi.
+- Thumbnails are not draggable: a dragged image counts as a file and would be imported again.
+- API messages are shown as is, so a few unexpected failures read in English.
+- Not looked at in a real browser: no browser nor Editor session in the sandbox.
+- Sandbox: typecheck, biome, all tests green except the API suite, not run (API untouched). knip not run, host does it.
+- Next: item 10, deletion with confirmation.

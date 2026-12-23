@@ -179,7 +179,7 @@ Vocabulary: [apps/admin/CONTEXT.md](apps/admin/CONTEXT.md) (Theme Object, Theme 
       "The grid shows the imported Theme Objects under the names the API returned",
       "Component tests cover a mixed batch, a 429 and a server failure"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "admin",

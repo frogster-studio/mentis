@@ -1,14 +1,18 @@
 "use client";
 
-import { useMemo } from "react";
+import { type ChangeEvent, useMemo, useRef } from "react";
 
 import { AppHeader } from "@/components/app-header";
+import { useLeaveWarning } from "@/components/workspace-shell";
 import { useThemeObjects, useThemes } from "../api";
 import { searchThemeObjects } from "../search-theme-objects";
 import { sortThemeObjects } from "../sort-theme-objects";
 import { Column } from "./column";
 import { ErrorBanner } from "./error-banner";
 import { ThemeObjectCard } from "./theme-object-card";
+import { ThemeObjectImportReport } from "./theme-object-import-report";
+import { useFileDrop } from "./use-file-drop";
+import { useThemeObjectImport } from "./use-theme-object-import";
 import { useWorkspaceQuery } from "./use-workspace-query";
 import { WorkspaceSearch } from "./workspace-search";
 
@@ -16,6 +20,14 @@ export const ThemeObjectsWorkspace = () => {
   const { query, search } = useWorkspaceQuery();
   const themeObjects = useThemeObjects();
   const themes = useThemes();
+  const { report, isImporting, importFiles, dismissReport } = useThemeObjectImport();
+  const isDraggingFiles = useFileDrop(importFiles);
+  const filePicker = useRef<HTMLInputElement>(null);
+  useLeaveWarning(
+    isImporting
+      ? "L’import est en cours : les fichiers restants seront abandonnés. Quitter ?"
+      : null,
+  );
 
   const sorted = useMemo(() => sortThemeObjects(themeObjects.data ?? []), [themeObjects.data]);
   const found = useMemo(() => searchThemeObjects(query, sorted), [query, sorted]);
@@ -26,6 +38,12 @@ export const ThemeObjectsWorkspace = () => {
   const total = sorted.length;
   const count = found.length === total ? total : `${found.length} / ${total}`;
   const error = themeObjects.error ?? themes.error;
+
+  const importPickedFiles = ({ target }: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(target.files ?? []);
+    target.value = "";
+    importFiles(files);
+  };
 
   const emptyLabel = () => {
     if (themeObjects.data === undefined) return "Les objets n’ont pas pu être chargés.";
@@ -41,6 +59,21 @@ export const ThemeObjectsWorkspace = () => {
       />
       <main className="flex min-h-0 w-full flex-1 flex-col">
         {error ? <ErrorBanner message={error.message} /> : null}
+        {report ? (
+          <ThemeObjectImportReport
+            report={report}
+            isImporting={isImporting}
+            onDismiss={dismissReport}
+          />
+        ) : null}
+        <input
+          ref={filePicker}
+          type="file"
+          accept=".webp,image/webp"
+          multiple
+          hidden
+          onChange={importPickedFiles}
+        />
         <div className="grid min-h-0 flex-1">
           <Column
             title={themeObjects.data === undefined ? "Objets" : `Objets · ${count}`}
@@ -48,6 +81,7 @@ export const ThemeObjectsWorkspace = () => {
             loadingLabel="Chargement…"
             isEmpty={found.length === 0}
             emptyLabel={emptyLabel()}
+            create={{ label: "Importer des objets", onSelect: () => filePicker.current?.click() }}
           >
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-6 p-6">
               {found.map((themeObject) => (
@@ -61,6 +95,11 @@ export const ThemeObjectsWorkspace = () => {
           </Column>
         </div>
       </main>
+      {isDraggingFiles ? (
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center border-2 border-sky-500 bg-sky-50/90 text-sky-700 text-sm">
+          Déposez vos images ici
+        </div>
+      ) : null}
     </>
   );
 };

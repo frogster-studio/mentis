@@ -4,17 +4,20 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, type PropsWithChildren, useContext, useEffect, useState } from "react";
 
-const UnsavedChangesContext = createContext<(hasUnsavedChanges: boolean) => void>(() => undefined);
+const LeaveWarningContext = createContext<(warning: string | null) => void>(() => undefined);
 
-// A workspace holding a dirty form reports it, so the rail asks before leaving it behind.
-export const useReportUnsavedChanges = (hasUnsavedChanges: boolean) => {
-  const report = useContext(UnsavedChangesContext);
+// A workspace with something to lose reports it, so the rail asks before leaving it behind.
+export const useLeaveWarning = (warning: string | null) => {
+  const report = useContext(LeaveWarningContext);
 
   useEffect(() => {
-    report(hasUnsavedChanges);
-    return () => report(false);
-  }, [report, hasUnsavedChanges]);
+    report(warning);
+    return () => report(null);
+  }, [report, warning]);
 };
+
+export const useReportUnsavedChanges = (hasUnsavedChanges: boolean) =>
+  useLeaveWarning(hasUnsavedChanges ? "This form has unsaved changes. Leave anyway?" : null);
 
 const WORKSPACES = [
   {
@@ -38,7 +41,7 @@ const WORKSPACES = [
 
 export const WorkspaceShell = ({ children }: PropsWithChildren) => {
   const pathname = usePathname();
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [leaveWarning, setLeaveWarning] = useState<string | null>(null);
   const [leftQueryOf, setLeftQueryOf] = useState<Record<string, string>>({});
 
   // Each workspace keeps its state in its query, so coming back lands where the Editor left.
@@ -48,10 +51,7 @@ export const WorkspaceShell = ({ children }: PropsWithChildren) => {
   const navigateFromRail = (event: { preventDefault: () => void }, isCurrent: boolean) => {
     if (isCurrent) {
       event.preventDefault();
-    } else if (
-      hasUnsavedChanges &&
-      !window.confirm("This form has unsaved changes. Leave anyway?")
-    ) {
+    } else if (leaveWarning !== null && !window.confirm(leaveWarning)) {
       event.preventDefault();
     } else {
       rememberLeftQuery();
@@ -97,7 +97,7 @@ export const WorkspaceShell = ({ children }: PropsWithChildren) => {
         })}
       </nav>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-zinc-50">
-        <UnsavedChangesContext value={setHasUnsavedChanges}>{children}</UnsavedChangesContext>
+        <LeaveWarningContext value={setLeaveWarning}>{children}</LeaveWarningContext>
       </div>
     </div>
   );

@@ -3,11 +3,18 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getFromApi } from "@/lib/api/client";
+import { useLeaveWarning } from "@/components/workspace-shell";
+import { ApiError, getFromApi, postFileToApi } from "@/lib/api/client";
 import type { Theme, ThemeObject } from "../types";
+import { extended, lossy, webpFile } from "../webp-fixtures";
 import { ThemeObjectsWorkspace } from "./theme-objects-workspace";
 
-vi.mock("@/lib/api/client", () => ({ getFromApi: vi.fn() }));
+vi.mock("@/lib/api/client", async (original) => ({
+  ...(await original<typeof import("@/lib/api/client")>()),
+  getFromApi: vi.fn(),
+  postFileToApi: vi.fn(),
+}));
+vi.mock("@/components/workspace-shell", () => ({ useLeaveWarning: vi.fn() }));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
 }));
@@ -39,7 +46,7 @@ const themeHolding = (index: number, objects: ThemeObject[]): Theme => ({
   readyQuestionCount: 0,
 });
 
-const cards = () => Array.from(container.querySelectorAll("li"));
+const cards = () => Array.from(container.querySelectorAll("section li"));
 const names = () => cards().map((card) => card.querySelector("p")?.textContent);
 const card = (name: string) =>
   cards().find((node) => node.querySelector("p")?.textContent === name) as HTMLElement;
@@ -55,6 +62,11 @@ async function search(query: string) {
   });
 }
 
+const settle = (milliseconds = 10) =>
+  act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, milliseconds));
+  });
+
 async function renderWorkspace() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   await act(async () => {
@@ -64,9 +76,7 @@ async function renderWorkspace() {
       </QueryClientProvider>,
     );
   });
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  });
+  await settle();
 }
 
 beforeEach(() => {
@@ -84,7 +94,8 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
-  vi.clearAllMocks();
+  vi.useRealTimers();
+  vi.resetAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -161,5 +172,182 @@ describe("the other states", () => {
     expect(container.querySelector('[role="alert"]')).not.toBeNull();
     expect(names()).toHaveLength(4);
     expect(text()).not.toContain("Aucun thème");
+  });
+});
+
+describe("the import", () => {
+  const webp = (name: string) => webpFile(lossy(10, 10), undefined, name);
+  const refusals = () =>
+    Array.from(container.querySelectorAll("li"))
+      .filter((node) => node.closest("section") === null)
+      .map((node) => node.textContent);
+  const status = () => container.querySelector('[role="status"]')?.textContent;
+  const button = (label: string) =>
+    Array.from(container.querySelectorAll("button")).find(
+      (node) => node.textContent === label || node.getAttribute("aria-label") === label,
+    );
+  const sentNames = () =>
+    vi
+      .mocked(postFileToApi)
+      .mock.calls.map(([path]) => new URL(path, "https://admin.test").searchParams.get("name"));
+  const lastLeaveWarning = () => vi.mocked(useLeaveWarning).mock.lastCall?.[0];
+
+  const dragEvent = (type: string, files: File[], types = ["Files"]) =>
+    Object.assign(new Event(type, { bubbles: true, cancelable: true }), {
+      dataTransfer: { files, types, dropEffect: "none" },
+      relatedTarget: null,
+    });
+
+  async function drop(...files: File[]) {
+    await act(async () => {
+      document.body.dispatchEvent(dragEvent("drop", files));
+    });
+  }
+
+  // Each answer is held until the test releases it, so an overlapping call would show.
+  function holdAnswers() {
+    const held: { resolve: (answer: ThemeObject) => void; reject: (failure: Error) => void }[] = [];
+    vi.mocked(postFileToApi).mockImplementation(
+      () => new Promise((resolve, reject) => held.push({ resolve: resolve as never, reject })),
+    );
+    return held;
+  }
+
+  let stored: ThemeObject[];
+
+  beforeEach(() => {
+    stored = [ZEBRE];
+    themeObjects = async () => [...stored];
+    themes = async () => [];
+    vi.mocked(postFileToApi).mockImplementation(async (path) => {
+      const name = new URL(path, "https://admin.test").searchParams.get("name") ?? "";
+      const imported = themeObject(stored.length + 1, name === "Zèbre" ? "Zèbre-2" : name);
+      stored.push(imported);
+      return imported as never;
+    });
+  });
+
+  it("imports the valid files of a mixed batch and lists the others with their reason", async () => {
+    await renderWorkspace();
+    await drop(
+      webp("chat noir.webp"),
+      new File(["png"], "photo.png", { type: "image/png" }),
+      webpFile(extended(10, 10, 0x02), undefined, "danse.webp"),
+      webp("Zèbre.webp"),
+    );
+    await settle();
+
+    expect(sentNames()).toEqual(["chat noir", "Zèbre"]);
+    expect(names()).toEqual(["chat noir", "Zèbre", "Zèbre-2"]);
+    expect(text()).toContain("2 fichiers n’ont pas été importés");
+    expect(refusals()).toEqual([
+      "photo.png — L’image doit être un fichier WebP.",
+      "danse.webp — L’image ne doit pas être animée.",
+    ]);
+
+    await act(async () => button("Fermer")?.click());
+    expect(refusals()).toEqual([]);
+  });
+
+  it("sends one file at a time, shows the progress and takes files dropped meanwhile", async () => {
+    const held = holdAnswers();
+    await renderWorkspace();
+    await drop(webp("a.webp"), webp("b.webp"));
+    await settle();
+    expect(sentNames()).toEqual(["a"]);
+    expect(status()).toBe("Import en cours · 0 / 2");
+    expect(lastLeaveWarning()).toContain("L’import est en cours");
+
+    await drop(webp("c.webp"));
+    await settle();
+    expect(sentNames()).toEqual(["a"]);
+    expect(status()).toBe("Import en cours · 0 / 3");
+
+    held[0].resolve(themeObject(5, "a"));
+    await settle();
+    expect(sentNames()).toEqual(["a", "b"]);
+    expect(status()).toBe("Import en cours · 1 / 3");
+    expect(names()).toEqual(["a", "Zèbre"]);
+
+    held[1].resolve(themeObject(6, "b"));
+    await settle();
+    held[2].resolve(themeObject(7, "c"));
+    await settle();
+    expect(status()).toBeUndefined();
+    expect(lastLeaveWarning()).toBeNull();
+  });
+
+  it("waits a minute on a 429, then sends the same file again", async () => {
+    vi.mocked(postFileToApi).mockRejectedValueOnce(new ApiError(429, "Too many requests"));
+    await renderWorkspace();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    await drop(webp("a.webp"), webp("b.webp"));
+    await vi.waitUntil(() => status()?.includes("reprendra dans une minute"));
+
+    await act(() => vi.advanceTimersByTimeAsync(59_000));
+    expect(sentNames()).toEqual(["a"]);
+
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    vi.useRealTimers();
+    await settle();
+    expect(sentNames()).toEqual(["a", "a", "b"]);
+    expect(names()).toEqual(["a", "b", "Zèbre"]);
+    expect(refusals()).toEqual([]);
+  });
+
+  it("lists a file the server failed on and moves on to the next", async () => {
+    vi.mocked(postFileToApi).mockRejectedValueOnce(
+      new ApiError(502, "Impossible d’enregistrer l’image. Réessayez."),
+    );
+    await renderWorkspace();
+    await drop(webp("a.webp"), webp("b.webp"));
+    await settle();
+    expect(sentNames()).toEqual(["a", "b"]);
+    expect(names()).toEqual(["b", "Zèbre"]);
+    expect(text()).toContain("1 fichier n’a pas été importé");
+    expect(refusals()).toEqual(["a.webp — Impossible d’enregistrer l’image. Réessayez."]);
+  });
+
+  it("abandons the remaining files once the Editor leaves the page", async () => {
+    const held = holdAnswers();
+    await renderWorkspace();
+    await drop(webp("a.webp"), webp("b.webp"));
+    await settle();
+    await act(async () => root.render(null));
+    held[0].resolve(themeObject(5, "a"));
+    await settle();
+    expect(sentNames()).toEqual(["a"]);
+  });
+
+  it("takes several files from the picker behind the + button", async () => {
+    await renderWorkspace();
+    const picker = container.querySelector("input[type=file]") as HTMLInputElement;
+    const opened = vi.spyOn(picker, "click").mockImplementation(() => {});
+    await act(async () => button("Importer des objets")?.click());
+    expect(opened).toHaveBeenCalledOnce();
+    expect(picker.multiple).toBe(true);
+
+    Object.defineProperty(picker, "files", {
+      configurable: true,
+      value: [webp("a.webp"), webp("b.webp")],
+    });
+    await act(async () => {
+      picker.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await settle();
+    expect(names()).toEqual(["a", "b", "Zèbre"]);
+  });
+
+  it("invites the drop while files hover the page, and ignores dragged text", async () => {
+    const drag = (event: Event) => act(async () => void document.body.dispatchEvent(event));
+    await renderWorkspace();
+    await drag(dragEvent("dragover", [], ["text/plain"]));
+    expect(text()).not.toContain("Déposez vos images ici");
+    const hover = dragEvent("dragover", []);
+    await drag(hover);
+    expect(hover.defaultPrevented).toBe(true);
+    expect(text()).toContain("Déposez vos images ici");
+    await drag(dragEvent("dragleave", []));
+    expect(text()).not.toContain("Déposez vos images ici");
   });
 });

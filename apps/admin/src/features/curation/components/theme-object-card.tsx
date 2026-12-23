@@ -21,6 +21,7 @@ export const ThemeObjectCard = ({ themeObject, themeCount }: ThemeObjectCardProp
           src={themeObject.imageUrl}
           alt=""
           fill
+          draggable={false}
           loading="lazy"
           unoptimized
           className="rounded-lg object-contain p-3"
