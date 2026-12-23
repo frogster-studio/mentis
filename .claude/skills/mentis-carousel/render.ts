@@ -8,7 +8,6 @@ type Question = {
   answer: string;
   wrongChoices: string[];
   reveal: string;
-  recap: string;
 };
 
 type Spec = {
@@ -31,7 +30,8 @@ const FONTS = join(REPO, "apps/mobile/assets/fonts");
 const ICON = join(REPO, "apps/mobile/assets/images/icon.png");
 const MARK = join(REPO, "apps/mobile/assets/app-icon/mark.svg");
 const WIDTH = 1080;
-const HEIGHT = 1350;
+// 3:4 takes the most screen in the Instagram feed.
+const HEIGHT = 1440;
 
 const [specPath, outDir] = process.argv.slice(2);
 if (!specPath || !outDir) {
@@ -153,17 +153,17 @@ const frame = (body: string) => `
 
 // An anecdote's own picture keeps its proportions, so a portrait is never cropped to 16:9.
 const coverImage = spec.cover.image
-  ? `<img src="${dataUri(readFileSync(resolve(dirname(specPath), spec.cover.image)), "image/jpeg")}" style="height:500px;align-self:center;border-radius:40px;box-shadow:0 0 0 6px ${accent};">`
-  : `<img src="${wideImage}" style="width:888px;height:500px;border-radius:40px;box-shadow:0 0 0 6px ${accent};">`;
+  ? `<img src="${dataUri(readFileSync(resolve(dirname(specPath), spec.cover.image)), "image/jpeg")}" style="height:560px;align-self:center;border-radius:40px;box-shadow:0 0 0 6px ${accent};">`
+  : `<img src="${wideImage}" style="width:960px;height:540px;align-self:center;border-radius:40px;box-shadow:0 0 0 6px ${accent};">`;
 
 // The cover carries the logo up top instead of the handle, which frees room to sit the content lower.
 const coverFrame = (body: string) => `
-<section style="padding:200px 96px 80px;">
+<section style="padding:180px 96px 90px;">
   <div class="top"><span class="chip">${escapeHtml(spec.theme.name)}</span><img class="mark" src="${mark}"></div>
   ${body}
 </section>`;
 
-// The ring sits outside the 888 × 500 frame, so the 16:9 Wide Image fills it uncropped.
+// The ring sits outside the 960 × 540 frame, so the 16:9 Wide Image fills it uncropped.
 const cover = coverFrame(`
   ${coverImage}
   <p class="title muted" style="font-size:44px;margin-top:44px;text-align:center;letter-spacing:-1px;">Tu savais que…</p>
@@ -184,6 +184,7 @@ const questionSlide = (question: Question, number: number) => {
   const deck = choices(question);
   return frame(
     `
+  ${number === 1 ? `<img src="${themeImage}" style="width:888px;height:260px;object-fit:cover;object-position:center 30%;border-radius:32px;box-shadow:0 0 0 6px ${accent};margin-bottom:40px;">` : ""}
   <span class="label">Question ${number}/3</span>
   <h2 class="title" style="font-size:${sizeFor(
     question.text,
@@ -194,63 +195,46 @@ const questionSlide = (question: Question, number: number) => {
     ],
     48,
   )}px;">${escapeHtml(question.text)}</h2>
-  <div class="grid">${deck.map((choice) => `<div class="choice" style="font-size:${choiceSize(deck)}px">${escapeHtml(choice)}</div>`).join("")}</div>
+  <div class="grid" style="${number === 1 ? "margin-top:40px;" : ""}">${deck.map((choice) => `<div class="choice" style="font-size:${choiceSize(deck)}px;${number === 1 ? "min-height:130px;" : ""}">${escapeHtml(choice)}</div>`).join("")}</div>
   <p class="hint muted">De tête : <b>5 pts</b> · Avec les choix : <b>2 pts</b></p>`,
   );
 };
 
-const answerSlide = (question: Question, number: number) => {
-  const deck = choices(question);
-  return frame(
+// The answer slide zooms on the answer alone, a close-up after the question's wide shot.
+const answerSlide = (question: Question, number: number) =>
+  frame(
     `
   <span class="label">Réponse ${number}/3</span>
-  <div class="grid" style="margin-top:0">${deck
-    .map(
-      (choice) =>
-        `<div class="choice ${choice === question.answer ? "right" : "wrong"}" style="font-size:${choiceSize(deck)}px">${escapeHtml(choice)}</div>`,
-    )
-    .join("")}</div>
-  <div class="card" style="font-size:${sizeFor(
+  <div class="choice right" style="min-height:220px;font-size:${question.answer.length > 18 ? 64 : 84}px;font-family:Epunda;letter-spacing:-2px;">${escapeHtml(question.answer)}</div>
+  <div class="card" style="margin-top:56px;font-size:${sizeFor(
     question.reveal,
     [
-      [160, 40],
-      [260, 36],
+      [160, 46],
+      [260, 42],
     ],
-    32,
+    36,
   )}px">${escapeHtml(question.reveal)}</div>`,
   );
-};
 
-const recap = frame(
-  `
-  <h2 class="title" style="font-size:80px;">Ton score ?</h2>
-  <div class="card" style="font-size:36px;">
-    ${spec.questions
-      .map(
-        (question, index) =>
-          `<p style="margin:${index === 0 ? 0 : 28}px 0 0;"><span class="muted">${index + 1}. ${escapeHtml(question.recap)}</span><br><b style="font-family:InterSemi">${escapeHtml(question.answer)}</b></p>`,
-      )
-      .join("")}
-  </div>
-  <p class="hint muted">5 pts par réponse trouvée de tête, 2 avec les choix.<br><b>15/15 ?</b> Dis-le en commentaire.</p>`,
-);
-
+// The last slide carries the score ask and sends the reader back to slide 1.
 const cta = frame(
   `
-  <div style="position:relative;width:240px;height:240px;align-self:center;margin-top:60px;">
-    <img src="${themeImage}" style="position:absolute;left:120px;top:-110px;width:190px;height:260px;object-fit:cover;border-radius:22px;border:6px solid ${accent};box-shadow:0 10px 24px rgba(37,3,19,0.25);transform:rotate(8deg);">
-    <img src="${icon}" style="position:relative;width:240px;height:240px;border-radius:56px;box-shadow:0 12px 0 #E09250;">
+  <h2 class="title" style="font-size:80px;text-align:center;">Ton score sur 15 ?</h2>
+  <p class="hint muted" style="margin-top:20px;">Dis-le en commentaire, puis fais jouer<br>quelqu’un <b>depuis le début ←</b></p>
+  <div style="position:relative;width:220px;height:220px;align-self:center;margin-top:150px;">
+    <img src="${themeImage}" style="position:absolute;left:110px;top:-100px;width:174px;height:238px;object-fit:cover;border-radius:22px;border:6px solid ${accent};box-shadow:0 10px 24px rgba(37,3,19,0.25);transform:rotate(8deg);">
+    <img src="${icon}" style="position:relative;width:220px;height:220px;border-radius:52px;box-shadow:0 12px 0 #E09250;">
   </div>
   <h2 class="title" style="font-size:${sizeFor(
     spec.cta.title,
     [
-      [40, 80],
-      [70, 68],
+      [40, 72],
+      [70, 62],
     ],
-    58,
-  )}px;margin-top:64px;text-align:center;">${escapeHtml(spec.cta.title)}</h2>
-  <p class="muted" style="font-size:38px;margin-top:28px;text-align:center;line-height:1.35;">Moins de scroll, plus de culture.</p>
-  <span class="pill">Gratuit sur iOS et Android</span>`,
+    54,
+  )}px;margin-top:56px;text-align:center;">${escapeHtml(spec.cta.title)}</h2>
+  <p class="muted" style="font-size:36px;margin-top:24px;text-align:center;line-height:1.35;">Moins de scroll, plus de culture.</p>
+  <span class="pill" style="margin-top:48px;">Gratuit sur iOS et Android</span>`,
 );
 
 const slides = [
@@ -259,7 +243,6 @@ const slides = [
     questionSlide(question, index + 1),
     answerSlide(question, index + 1),
   ]),
-  recap,
   cta,
 ];
 

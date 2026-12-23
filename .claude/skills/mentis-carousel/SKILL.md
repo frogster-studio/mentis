@@ -1,7 +1,7 @@
 ---
 name: mentis-carousel
 description: >-
-  Turn one published Mentis Theme into a 9-slide quiz carousel (3 Questions, question then answer
+  Turn one published Mentis Theme into an 8-slide quiz carousel (3 Questions, question then answer
   per swipe) plus captions for Instagram, LinkedIn and YouTube. Use when Hugo says "carrousel",
   "carousel", "fais un post sur le thème X", or asks for social content from the Catalog.
 ---
@@ -24,14 +24,13 @@ Score each Question on what makes people swipe and share:
 - **Strong wrong choices**: all three plausible.
 - **Short wording**: under 150 characters reads at thumbnail size.
 
-Keep 3 of different kinds, easiest first, the most surprising last, since the cover promises it.
+Keep 3 of different kinds. First the one everyone half-remembers: Instagram shows the carousel again from slide 2 to whoever did not swipe, so Question 1 must hook on its own. The most surprising last, since the cover promises it.
 
 ## 3. Write the copy
 
 - **Cover**: one anecdote on the Theme, read after the fixed « Tu savais que… » and before « Voici 3 questions pour te tester ». Found on the web, never in the Catalog, and checked against two independent sources. One sentence, 90 characters max, no bold or italic. Concrete and surprising: a name, a number or an everyday thing turned upside down (« Les Vikings appelaient le samedi « le jour du bain ». »). Never a fact one of the 3 Questions reveals.
 - **Questions**: text, answer and wrong choices as stored. The Catalog's copy is approved; never rewrite it.
 - **Reveal**: 2 sentences, 250 characters max. The stored `explanation` when it exists; otherwise a fact checked against two web sources. Never invent a number or a quote.
-- **Recap**: each Question in under 50 characters, as a label (« Le compositeur des casques à cornes »).
 - **CTA**: `<questionCount − 3> autres questions sur <Theme> t'attendent`; the line under it is fixed (« Moins de scroll, plus de culture. »).
 - **Captions**, one per platform, sharing the same hook:
   - Instagram: hook within 125 characters, 3 to 5 short lines, one ask (« Ton score en commentaire »), up to 5 hashtags.
@@ -45,7 +44,7 @@ A correction fixes this carousel. Ask whether it should become a rule for every 
 
 ## Hugo's rules
 
-- A caption's score ask is out of 15, like the recap slide (« Ton score sur 15 en commentaire »).
+- A caption's score ask is out of 15, like the last slide (« Ton score sur 15 en commentaire »).
 
 ## 4. Render
 
@@ -55,7 +54,7 @@ Write the spec to `.carousels/<theme-slug>/spec.json`:
 {
   "theme": { "name", "imageUrl", "wideImageUrl", "questionCount", "category": { "name", "color", "secondaryColor" } },
   "cover": { "anecdote", "image"? },
-  "questions": [{ "text", "answer", "wrongChoices": ["", "", ""], "reveal", "recap" }],
+  "questions": [{ "text", "answer", "wrongChoices": ["", "", ""], "reveal" }],
   "cta": { "title" },
   "handle": "@mentis.quiz"
 }
@@ -65,7 +64,7 @@ Write the spec to `.carousels/<theme-slug>/spec.json`:
 
 `bun .claude/skills/mentis-carousel/render.ts .carousels/<theme-slug>/spec.json .carousels/<theme-slug>`
 
-This writes `01.png` to `09.png` (1080×1350) and `carousel.pdf` (the LinkedIn document), using the app's fonts, the Wide Image on the cover (or `cover.image`, a photo path relative to the spec, uncropped) and the Theme Image on the last slide, the Category's secondary colour as the squared paper, its main colour for the Theme chip and the picture border, the `mark.svg` logo in ink (top right on the cover, which drops the handle to sit its content lower), and the icon's yellow-orange gradient on every button. The answer's slot among the choices depends only on the question text, so a re-render keeps the same layout. Read 3 or 4 of the slides back to check nothing overflows. Save the captions to `captions.md` beside them.
+This writes `01.png` to `08.png` (1080×1440) and `carousel.pdf` (the LinkedIn document), using the app's fonts, the Wide Image as large as fits on the cover (or `cover.image`, a photo path relative to the spec, uncropped), the Theme Image on Question 1 and the last slide, each answer slide zoomed on the answer alone after its question's full grid, a last slide that asks the score and sends back to the start before the CTA, the Category's secondary colour as the squared paper, its main colour for the Theme chip and the picture border, the `mark.svg` logo in ink (top right on the cover, which drops the handle to sit its content lower), and the icon's yellow-orange gradient on every button. The answer's slot among the choices depends only on the question text, so a re-render keeps the same layout. Read 3 or 4 of the slides back to check nothing overflows. Save the captions to `captions.md` beside them.
 
 ## Where it goes
 
