@@ -8,11 +8,13 @@ Questions brought to Ready by the daily run: **104**
 
 ## Themes
 
-- **For now, only « Au nom de la loi »** (Société, `7d89bd0c-a0da-4589-b66e-c331579f22a2`), whatever section 2 of the daily run would pick, until the run has brought 30 Questions to Ready. At 20, tell the Editor it can be Published; at 30, ask whether to delete this rule; he answers yes or no.
+- **For now, only « En voiture, Simone ! »** (Automobile, `b184414e-56d6-4b77-b7da-d0d989b37115`), whatever section 2 of the daily run would pick, until the Theme holds 30 Ready Questions. At 20, tell the Editor it can be Published; at 30, ask whether to delete this rule; he answers yes or no.
   - The Theme started empty: each run writes a new Question (`POST /admin/questions`).
-  - The Theme covers police and gendarmerie alike, and the whole world of the investigation around them: their history (la maréchaussée, the Sûreté of Vidocq, the Brigades du Tigre), their units (GIGN, RAID, Garde républicaine, BAC), uniforms, grades and symbols, everyday procedure and the OPJ (garde à vue, flagrant délit, procès-verbal, prescription), forensics (empreintes, ADN), famous real investigators, those of fiction (Maigret, Cruchot, Columbo) and the great cases of history.
-  - Mix the kinds: about one third pop culture and history that every Player can get, one third units, uniforms and grades, one third procedure and law for the Players curious about it, and now and then a little logic. A few pointed Questions, never most of them.
-  - Stays out: the Code de la route, which may one day have its own Theme.
+  - The Theme covers the whole world of the car: the makes (names, logos, founders, rivalries, advertising), everyday life and holidays (la Nationale 7, Bibendum, expressions), cars of films, series and songs, inventions, races and records.
+  - Mix the kinds: about one third makes, one third pop culture and everyday life, one third history, inventions and races, and now and then a little logic.
+  - The answer changes kind from one Question to the next: an object, a place, a person, a film, an animal, a number. « Quelle marque… » and « Quel constructeur… » never open two Questions in a row.
+  - For every Player, not only car lovers: no engine specifications, no model codes.
+  - Stays out: the Code de la route, which may one day have its own Theme, and what other Themes already ask (klaxon, la bande à Bonnot, « GTA »).
 
 - « Acteurs de cinéma » is paused at 6/20, its Questions all ask « quel acteur… », « quelle actrice… ». A Theme names a world, not the kind of answer: here anything that makes a Player think of film actors — the film where one shines, a scene mocked online (Marion Cotillard's death scene), a star's way of life, a nickname, an award, a fact off screen. « Pharaons d'Égypte » and « Barbus célèbres » show the measure: rarely the person, always something tied to them.
 - A Theme that always asks the same thing (« quel jeune pharaon… », « quel architecte… ») or is far too hard for Mentis: read all its Questions, not only the Ready ones, and steer each toward what they lack, rewriting it whole when needed.
