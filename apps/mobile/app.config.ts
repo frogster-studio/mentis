@@ -37,7 +37,7 @@ const SYSTEM_BAR_STYLE_ITEMS = {
   "android:windowLightStatusBar": "true",
 };
 
-// Everything the app collects is tied to the Account and serves the app's own features alone.
+// Everything the app collects can be tied to the Account and serves the app's own features alone.
 const COLLECTED_DATA_TYPES = [
   "NSPrivacyCollectedDataTypeEmailAddress",
   "NSPrivacyCollectedDataTypeName",
@@ -45,6 +45,9 @@ const COLLECTED_DATA_TYPES = [
   "NSPrivacyCollectedDataTypeDeviceID",
   "NSPrivacyCollectedDataTypePurchaseHistory",
   "NSPrivacyCollectedDataTypeGameplayContent",
+  "NSPrivacyCollectedDataTypeCrashData",
+  "NSPrivacyCollectedDataTypePerformanceData",
+  "NSPrivacyCollectedDataTypeOtherDiagnosticData",
 ].map((dataType) => ({
   NSPrivacyCollectedDataType: dataType,
   NSPrivacyCollectedDataTypeLinked: true,
