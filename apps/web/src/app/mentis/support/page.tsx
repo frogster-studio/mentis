@@ -7,7 +7,7 @@ const FAQ = [
   {
     question: "Comment supprimer mon compte ?",
     answer:
-      "Depuis l'application, ouvrez l'écran Compte puis « Supprimer mon compte ». La suppression est immédiate et irréversible : le compte, le pseudo, les scores et l'ensemble des données associées sont effacés. Rien n'est conservé, et l'application reste jouable sans compte.",
+      "Depuis l'application, ouvrez l'écran Compte puis « Supprimer mon compte ». La suppression est immédiate et irréversible : le compte, le pseudo, les scores et l'ensemble des données associées sont effacés. Les rapports d'erreur déjà envoyés expirent d'eux-mêmes, au bout de 90 jours au maximum. L'application reste jouable sans compte.",
     link: {
       lead: "Le détail des deux voies — depuis l'application, ou par email si vous ne l'avez plus :",
       href: ROUTES.deleteAccount,

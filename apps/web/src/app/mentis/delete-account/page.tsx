@@ -22,6 +22,7 @@ const ERASED_DATA = [
 
 const KEPT_DATA = [
   `La preuve d'achat de l'abonnement, détenue par Apple, Google et RevenueCat : elle relève de leurs conditions, hors de portée de ${PUBLISHER.tradeName}.`,
+  "Les rapports d'erreur déjà envoyés à Sentry, qui peuvent contenir l'identifiant du compte : ils sont supprimés automatiquement au bout de 90 jours au maximum.",
 ];
 
 export const metadata: Metadata = {
@@ -38,8 +39,8 @@ export default function DeleteAccountPage() {
           demander la suppression de votre compte Mentis et des données associées.
         </p>
         <p className="text-sm text-zinc-600">
-          La suppression est immédiate et irréversible : le compte et l'ensemble des données
-          associées sont effacés, sans durée de conservation.
+          La suppression est immédiate et irréversible : le compte et les données de jeu associées
+          sont effacés de nos serveurs. Ce qui subsiste ailleurs est détaillé en bas de page.
         </p>
       </section>
 
@@ -108,7 +109,7 @@ export default function DeleteAccountPage() {
       </section>
 
       <section className="flex flex-col gap-6">
-        <h2 className="text-lg">Ce qui ne nous appartient pas</h2>
+        <h2 className="text-lg">Ce qui n'est pas effacé</h2>
         <ul className="flex flex-col gap-3 text-sm text-zinc-600">
           {KEPT_DATA.map((data) => (
             <li key={data}>{data}</li>
