@@ -136,6 +136,7 @@ describe("contract parsing", () => {
     const themes = [
       {
         id: "histoire",
+        slug: "histoire",
         name: "Histoire",
         imageUrl: "https://cdn.example.com/histoire.webp",
         wideImageUrl: null,

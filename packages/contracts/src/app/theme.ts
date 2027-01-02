@@ -10,6 +10,7 @@ export const appCategorySchema = z.object({
 
 const appThemeSchema = z.object({
   id: z.string(),
+  slug: z.string(),
   name: z.string(),
   imageUrl: z.url(),
   wideImageUrl: z.url().nullable(),

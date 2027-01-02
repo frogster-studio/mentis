@@ -6,6 +6,7 @@ import { drawThemes } from "./draw";
 function theme(id: string, questionCount = 20): ThemeWithCount {
   return {
     id,
+    slug: id,
     name: `Thème ${id}`,
     imageUrl: `https://cdn.example.com/${id}.webp`,
     wideImageUrl: null,

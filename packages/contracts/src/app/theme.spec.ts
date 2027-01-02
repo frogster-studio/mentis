@@ -11,6 +11,7 @@ const category = {
 
 const theme = {
   id: "chocolats",
+  slug: "chocolats-du-monde",
   name: "Chocolats",
   imageUrl: "https://cdn.example.com/storage/v1/object/public/theme-images/chocolats.webp",
   wideImageUrl: "https://cdn.example.com/storage/v1/object/public/theme-images/chocolats-wide.webp",
@@ -55,6 +56,11 @@ describe("appThemeListResponseSchema", () => {
   it("rejects a theme without its Category", () => {
     const { category: _dropped, ...withoutCategory } = theme;
     expect(appThemeListResponseSchema.safeParse([withoutCategory]).success).toBe(false);
+  });
+
+  it("rejects a theme whose slug never travelled", () => {
+    const { slug: _dropped, ...withoutSlug } = theme;
+    expect(appThemeListResponseSchema.safeParse([withoutSlug]).success).toBe(false);
   });
 
   it("carries a null Wide Image URL for a Theme without a Wide Image", () => {
