@@ -46,6 +46,7 @@ export class CatalogRepository {
         "question.themeId = theme.id and question.readyToBePublished = true",
       )
       .select("theme.id", "id")
+      .addSelect("theme.slug", "slug")
       .addSelect("theme.name", "name")
       .addSelect("theme.image", "image")
       .addSelect("theme.wideImage", "wideImage")
@@ -57,6 +58,7 @@ export class CatalogRepository {
       .addSelect("count(question.id)", "questionCount")
       .where("theme.published = true")
       .groupBy("theme.id")
+      .addGroupBy("theme.slug")
       .addGroupBy("theme.name")
       .addGroupBy("theme.image")
       .addGroupBy("theme.wideImage")
@@ -68,6 +70,7 @@ export class CatalogRepository {
       .orderBy("theme.name")
       .getRawMany<{
         id: string;
+        slug: string;
         name: string;
         image: string;
         wideImage: string | null;
@@ -80,6 +83,7 @@ export class CatalogRepository {
       }>();
     return rows.map((row) => ({
       id: row.id,
+      slug: row.slug,
       name: row.name,
       image: row.image,
       wideImage: row.wideImage,

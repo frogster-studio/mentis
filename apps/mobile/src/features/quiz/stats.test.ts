@@ -125,6 +125,7 @@ describe("recordSession", () => {
 describe("deviceTallies", () => {
   const catalogTheme = (id: string, category: Category): ThemeWithCount => ({
     id,
+    slug: id,
     name: id,
     imageUrl: `https://cdn.example.com/${id}.webp`,
     wideImageUrl: null,

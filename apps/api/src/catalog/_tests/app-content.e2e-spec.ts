@@ -27,6 +27,7 @@ const histoire = {
 const storedThemes = [
   {
     id: "les-simpson",
+    slug: "simpson-springfield",
     name: "Les Simpson",
     image: "les-simpson.webp",
     wideImage: "les-simpson/upload-1/les-simpson-wide.webp",
@@ -35,6 +36,7 @@ const storedThemes = [
   },
   {
     id: "marie-antoinette",
+    slug: "reine-marie-antoinette",
     name: "Marie-Antoinette",
     image: "marie-antoinette.webp",
     wideImage: null,
@@ -43,6 +45,7 @@ const storedThemes = [
   },
   {
     id: "brouillon",
+    slug: "brouillon",
     name: "Brouillon",
     image: "brouillon.webp",
     wideImage: null,
@@ -145,12 +148,13 @@ describe("app content routes e2e", () => {
     draws = [];
   });
 
-  it("GET /app/themes returns camelCase Published Themes with their Ready Question count and Wide Image URL, null when absent", async () => {
+  it("GET /app/themes returns camelCase Published Themes with their slug, Ready Question count and Wide Image URL, null when absent", async () => {
     const response = await fetch(`${baseUrl}/app/themes`);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual([
       {
         id: "les-simpson",
+        slug: "simpson-springfield",
         name: "Les Simpson",
         imageUrl: `${testEnv.SUPABASE_URL}/storage/v1/object/public/${THEME_IMAGES_BUCKET}/les-simpson.webp`,
         wideImageUrl: `${testEnv.SUPABASE_URL}/storage/v1/object/public/${THEME_IMAGES_BUCKET}/les-simpson/upload-1/les-simpson-wide.webp`,
@@ -159,6 +163,7 @@ describe("app content routes e2e", () => {
       },
       {
         id: "marie-antoinette",
+        slug: "reine-marie-antoinette",
         name: "Marie-Antoinette",
         imageUrl: `${testEnv.SUPABASE_URL}/storage/v1/object/public/${THEME_IMAGES_BUCKET}/marie-antoinette.webp`,
         wideImageUrl: null,
