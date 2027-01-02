@@ -77,7 +77,7 @@ The 10 Themes offered on the picker screen after « Commencer », sampled unifor
 _Avoid_: random themes, selection
 
 **Theme Link**:
-The public web address of one Theme, shared on social networks, that opens a Quiz Session on that Theme straight in a browser — no Draw, no Onboarding, no Account, and nothing recorded. It leads nowhere else in the app: the Player can only replay that Theme, share the link or download the app. French label: « lien de thème ».
+The public web address of one Theme, shared on social networks, that opens a Quiz Session on that Theme straight in a browser — no Draw, no Onboarding, no Account, and nothing recorded. There it leads nowhere else: the Player can only replay that Theme, share the link or download the app. Where the iOS app is installed, the link may open the app instead, on an ordinary Quiz Session recorded like any other. French label: « lien de thème ».
 _Avoid_: share link, deep link, web quiz
 
 **Anecdote**:
